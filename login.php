@@ -314,7 +314,7 @@ if (isset($_SESSION['login_success'])) {
 
         .custom-options {
             position: absolute;
-            top: calc(100% + 10px);
+            top: calc(100% + 1px);
             left: 0;
             z-index: 99999;
             background: #fff;
