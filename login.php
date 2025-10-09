@@ -6,6 +6,7 @@ $login_error = '';
 $show_success_toast = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $active_tab = $_POST['user_type'] ?? 'patient';
     $user_type = $_POST['user_type'] ?? '';
     $email_or_phone = trim($_POST['email_or_phone'] ?? '');
     $password = $_POST['password'] ?? '';
@@ -54,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['user_name'] = $user['name'];
 
                     $_SESSION['login_success'] = true;
-                    header("Location: database.php");
+                    header("Location: login-success.php");
                     exit();
                 } else {
                     $login_error = "Invalid password.";
@@ -314,7 +315,7 @@ if (isset($_SESSION['login_success'])) {
 
         .custom-options {
             position: absolute;
-            top: calc(100% + 10px);
+            top: calc(100% + 1px);
             left: 0;
             z-index: 9999;
             background: #fff;
@@ -355,10 +356,19 @@ if (isset($_SESSION['login_success'])) {
         </div>
 
         <div class="glass-card" id="loginCard">
-            <!-- Login Error (Optional) -->
             <?php if (!empty($login_error)): ?>
-                <div class="alert alert-danger text-center"><?= htmlspecialchars($login_error) ?></div>
+                <div class="alert alert-danger text-center alert-dismissible fade show" id="loginAlert">
+                    <?= htmlspecialchars($login_error) ?>
+                </div>
             <?php endif; ?>
+
+            <?php if (!empty($show_success_toast)): ?>
+                <div class="alert alert-success text-center alert-dismissible fade show mt-3" id="successAlert">
+                    Login successful! Redirecting...
+                </div>
+            <?php endif; ?>
+
+
 
             <!-- Tabs -->
             <ul class="nav nav-tabs mb-4 nav-justified" id="loginTab" role="tablist">
@@ -438,15 +448,9 @@ if (isset($_SESSION['login_success'])) {
         </div>
     </div>
 
-    <!-- Toast -->
-    <div class="toast-container position-fixed bottom-0 end-0 p-3">
-        <div class="toast align-items-center text-white bg-success border-0" id="successToast" role="alert">
-            <div class="d-flex">
-                <div class="toast-body">Login successful! Redirecting...</div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
-            </div>
-        </div>
-    </div>
+    <script>
+        const activeTabFromServer = "<?= $active_tab ?>";
+    </script>
 
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -465,22 +469,51 @@ if (isset($_SESSION['login_success'])) {
         }
 
         document.addEventListener('DOMContentLoaded', function() {
+            // Maintain active tab after error
+            const patientTab = document.getElementById('patient-tab');
+            const staffTab = document.getElementById('staff-tab');
+
+            if (activeTabFromServer === 'staff') {
+                const staffTabTrigger = new bootstrap.Tab(staffTab);
+                staffTabTrigger.show();
+                document.getElementById('loginCard').classList.add('staff-theme');
+            } else {
+                const patientTabTrigger = new bootstrap.Tab(patientTab);
+                patientTabTrigger.show();
+                document.getElementById('loginCard').classList.remove('staff-theme');
+            }
+
+
+            // Hide alerts after 3 seconds
+            const alertSuccess = document.getElementById('successAlert');
+            const alertError = document.getElementById('loginAlert');
+
+            [alertSuccess, alertError].forEach(alertEl => {
+                if (alertEl) {
+                    setTimeout(() => {
+                        alertEl.classList.remove('show');
+                        alertEl.classList.add('fade');
+                        alertEl.style.opacity = 0;
+                        setTimeout(() => alertEl.remove(), 500); // optional
+                    }, 3000);
+                }
+            });
+
+            <?php if (!empty($show_success_toast)): ?>
+                setTimeout(() => {
+                    window.location.href = 'database.php';
+                }, 2000);
+            <?php endif; ?>
+
+            // Password toggle remains
             document.querySelectorAll('.eye-toggle-wrapper').forEach(wrapper => {
                 wrapper.addEventListener('click', () => {
                     const target = wrapper.getAttribute('data-target');
                     if (target) togglePassword(target);
                 });
             });
-
-            <?php if (!empty($show_success_toast)): ?>
-                const toastEl = document.getElementById('successToast');
-                if (toastEl) {
-                    const toast = new bootstrap.Toast(toastEl);
-                    toast.show();
-                    setTimeout(() => window.location.href = 'database.php', 2000);
-                }
-            <?php endif; ?>
         });
+
 
         // Theme toggle (simplified)
         const glassCard = document.getElementById('loginCard');
@@ -524,79 +557,3 @@ if (isset($_SESSION['login_success'])) {
 </body>
 
 </html>
-
-
-
-<!-- <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background: linear-gradient(to right, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.35)),
-                url('images/login-bg.jpg') center center / cover no-repeat;
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-
-        .login-wrapper {
-            text-align: center;
-            color: #fff;
-            margin-bottom: 20px;
-        }
-
-        .glass-card {
-            background: rgba(255, 255, 255, 0.15);
-            backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 1rem;
-            padding: 2rem;
-            max-width: 500px;
-            width: 100%;
-            color: #fff;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-        }
-
-        .nav-tabs .nav-link.active {
-            background-color: #fff;
-            color: #007bff;
-            border: none;
-        }
-
-        .nav-link {
-            background-color: rgba(255, 255, 255, 0.2);
-            border: none;
-            color: #fff;
-        }
-
-        .form-control {
-            background: rgba(255, 255, 255, 0.25);
-            border: none;
-            color: #fff;
-        }
-
-        .form-control::placeholder {
-            color: rgba(255, 255, 255, 0.7);
-        }
-
-        .btn-primary {
-            background-color: #007bff;
-            border: none;
-            font-weight: 600;
-        }
-
-        .eye-toggle-wrapper {
-            position: absolute;
-            top: 50%;
-            right: 10px;
-            transform: translateY(-50%);
-            cursor: pointer;
-        }
-
-        .toast-container {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            z-index: 9999;
-        }
-    </style> -->

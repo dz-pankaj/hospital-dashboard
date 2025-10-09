@@ -18,10 +18,12 @@ if (isset($_SESSION['user_logged_in']) && isset($_SESSION['session_id'])) {
 }
 
 // Destroy session and redirect to login
+session_start();
 session_unset();
 session_destroy();
 header("Location: login.php");
 exit();
+
 ?>
 
 <!DOCTYPE html>
