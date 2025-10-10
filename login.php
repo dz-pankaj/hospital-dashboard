@@ -2,45 +2,73 @@
 session_start();
 require_once 'conn.php';
 
-$login_error = '';
-$show_success_toast = false;
+// Generate CSRF token if not set
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+$login_error = $_SESSION['login_error'] ?? '';
+$login_success = $_SESSION['login_success'] ?? '';
+$redirect_after_login = $_SESSION['redirect_after_login'] ?? null;
+$active_tab = $_SESSION['active_tab'] ?? 'patient';
+
+// Clear flash messages after use
+unset($_SESSION['login_error'], $_SESSION['login_success'], $_SESSION['redirect_after_login'], $_SESSION['active_tab']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $active_tab = $_POST['user_type'] ?? 'patient';
+    if (empty($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
+        $_SESSION['login_error'] = "Invalid CSRF token.";
+        header("Location: login.php");
+        exit;
+    }
+
     $user_type = $_POST['user_type'] ?? '';
     $email_or_phone = trim($_POST['email_or_phone'] ?? '');
     $password = $_POST['password'] ?? '';
-    $role = $_POST['role'] ?? '';
+    $role = ($user_type === 'staff') ? ($_POST['role'] ?? '') : '';
+    $_SESSION['active_tab'] = $user_type;
 
     if ($user_type === 'patient') {
-        if (!empty($email_or_phone) && !empty($password)) {
-            $stmt = $conn->prepare("SELECT * FROM patients WHERE email = ? OR phone = ?");
-            $stmt->bind_param("ss", $email_or_phone, $email_or_phone);
+        if ($email_or_phone && $password) {
+            $stmt = null;
+
+            if (filter_var($email_or_phone, FILTER_VALIDATE_EMAIL)) {
+                $stmt = $conn->prepare("SELECT * FROM Patients WHERE email = ?");
+            } else {
+                $stmt = $conn->prepare("SELECT * FROM Patients WHERE phone_number = ?");
+            }
+
+            $stmt->bind_param("s", $email_or_phone);
             $stmt->execute();
             $result = $stmt->get_result();
 
             if ($result && $result->num_rows === 1) {
                 $user = $result->fetch_assoc();
-                if ($password === $user['password']) { // Replace with password_verify for secure
+                if (password_verify($password, $user['password_hash'])) {
                     $_SESSION['user_logged_in'] = true;
                     $_SESSION['user_type'] = 'patient';
-                    $_SESSION['user_id'] = $user['id'];
-                    $_SESSION['user_name'] = $user['name'];
+                    $_SESSION['user_id'] = $user['patient_id'];
+                    $_SESSION['user_name'] = $user['first_name'] . ' ' . $user['last_name'];
+                    $_SESSION['login_success'] = "Login successful! Welcome back, " . htmlspecialchars($user['first_name']) . ".";
+                    $_SESSION['redirect_after_login'] = 'patients-dashboard.php';
 
-                    $_SESSION['login_success'] = true;
-                    header("Location: patients-dashboard.php");
-                    exit();
-                } else {
-                    $login_error = "Invalid password.";
+                    header("Location: login.php");
+                    exit;
                 }
-            } else {
-                $login_error = "Patient not found.";
             }
+            $_SESSION['login_error'] = "Invalid email/phone or password.";
         } else {
-            $login_error = "All fields are required.";
+            $_SESSION['login_error'] = "All fields are required.";
         }
     } elseif ($user_type === 'staff') {
-        if (!empty($email_or_phone) && !empty($password) && !empty($role)) {
+        if ($email_or_phone && $password && $role) {
+            $allowed_roles = ['admin', 'doctor', 'staff'];
+            if (!in_array($role, $allowed_roles)) {
+                $_SESSION['login_error'] = "Invalid role selected.";
+                header("Location: login.php");
+                exit;
+            }
+
             $stmt = $conn->prepare("SELECT * FROM admin_dashboard_access WHERE email = ? AND role = ?");
             $stmt->bind_param("ss", $email_or_phone, $role);
             $stmt->execute();
@@ -48,42 +76,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($result && $result->num_rows === 1) {
                 $user = $result->fetch_assoc();
-                if ($password === $user['password']) { // Replace with password_verify
+
+                // ✅ Now using password_verify (assuming stored hash)
+                if (password_verify($password, $user['password'])) {
                     $_SESSION['user_logged_in'] = true;
                     $_SESSION['user_type'] = $role;
                     $_SESSION['user_id'] = $user['id'];
                     $_SESSION['user_name'] = $user['name'];
+                    $_SESSION['login_success'] = "Login successful! Welcome back, " . htmlspecialchars($user['name']) . ".";
 
-                    $_SESSION['login_success'] = true;
-                    header("Location: login-success.php");
-                    exit();
-                } else {
-                    $login_error = "Invalid password.";
+                    $_SESSION['redirect_after_login'] = ($role === 'admin') ? 'database.php' : 'staff-dashboard.php';
+
+                    header("Location: login.php");
+                    exit;
                 }
-            } else {
-                $login_error = "No staff user found with those credentials.";
             }
-        } else {
-            $login_error = "All fields are required.";
-        }
-    }
-}
 
-if (isset($_SESSION['login_success'])) {
-    $show_success_toast = true;
-    unset($_SESSION['login_success']);
+            $_SESSION['login_error'] = "Invalid email or password.";
+        } else {
+            $_SESSION['login_error'] = "All fields are required.";
+        }
+    } else {
+        $_SESSION['login_error'] = "Invalid login type.";
+    }
+
+    header("Location: login.php");
+    exit;
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
+    <meta charset="UTF-8" />
     <title>Login - Mirai Hospital</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Cache-Control" content="no-store" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
@@ -94,10 +130,21 @@ if (isset($_SESSION['login_success'])) {
             box-sizing: border-box;
         }
 
+        #pageWrapper {
+            min-height: 100vh;
+            background-color: #f0f0f0;
+            background-size: cover;
+            background-repeat: no-repeat;
+            background-position: center;
+            opacity: 0;
+            transition: opacity 1s ease-in-out;
+            z-index: -8888;
+        }
+
         body {
             font-family: 'Poppins', sans-serif;
             background: linear-gradient(to right, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.5)),
-                url('images/login-bg.jpg') center center / cover no-repeat;
+                url('images/login-bg11.jpg') center center / cover no-repeat;
             min-height: 100vh;
             display: flex;
             align-items: center;
@@ -239,6 +286,28 @@ if (isset($_SESSION['login_success'])) {
             animation: fadeIn 0.5s ease-in-out;
         }
 
+        .error {
+            color: #ff4d4f;
+            background-color: #ffe6e6;
+            padding: 10px;
+            border-radius: 16px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .success {
+            color: #28a745;
+            background-color: #d4edda;
+            padding: 10px;
+            border-radius: 16px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+
+
         @keyframes fadeIn {
             from {
                 opacity: 0;
@@ -346,6 +415,7 @@ if (isset($_SESSION['login_success'])) {
             transform: scale(1.03);
         }
     </style>
+
 </head>
 
 <body>
@@ -355,48 +425,56 @@ if (isset($_SESSION['login_success'])) {
             <p>Please log in to continue</p>
         </div>
 
-        <div class="glass-card" id="loginCard">
-            <?php if (!empty($login_error)): ?>
-                <div class="alert alert-danger text-center alert-dismissible fade show" id="loginAlert">
-                    <?= htmlspecialchars($login_error) ?>
-                </div>
+        <div class="glass-card" id="loginCard" tabindex="-1" aria-live="polite" aria-atomic="true">
+            <?php if ($login_success && $redirect_after_login): ?>
+                <script>
+                    setTimeout(() => {
+                        window.location.href = "<?= htmlspecialchars($redirect_after_login) ?>";
+                    }, 3000); // Redirect after 3 seconds
+                </script>
             <?php endif; ?>
 
-            <?php if (!empty($show_success_toast)): ?>
-                <div class="alert alert-success text-center alert-dismissible fade show mt-3" id="successAlert">
-                    Login successful! Redirecting...
-                </div>
+            <?php if ($login_error): ?>
+                <div class="error" role="alert" id="loginAlert"><?php echo $login_error; ?></div>
             <?php endif; ?>
 
-
+            <?php if ($login_success): ?>
+                <div class="success" role="alert" id="successAlert"><?php echo $login_success; ?></div>
+            <?php endif; ?>
 
             <!-- Tabs -->
             <ul class="nav nav-tabs mb-4 nav-justified" id="loginTab" role="tablist">
-                <li class="nav-item">
-                    <button class="nav-link active" id="patient-tab" data-bs-toggle="tab" data-bs-target="#patient" type="button" role="tab">Patient</button>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link <?= $active_tab === 'patient' ? 'active' : '' ?>" id="patient-tab" data-bs-toggle="tab"
+                        data-bs-target="#patient" type="button" role="tab" aria-controls="patient" aria-selected="<?= $active_tab === 'patient' ? 'true' : 'false' ?>">
+                        Patient
+                    </button>
                 </li>
-                <li class="nav-item">
-                    <button class="nav-link" id="staff-tab" data-bs-toggle="tab" data-bs-target="#staff" type="button" role="tab">Staff</button>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link <?= $active_tab === 'staff' ? 'active' : '' ?>" id="staff-tab" data-bs-toggle="tab"
+                        data-bs-target="#staff" type="button" role="tab" aria-controls="staff" aria-selected="<?= $active_tab === 'staff' ? 'true' : 'false' ?>">
+                        Staff
+                    </button>
                 </li>
             </ul>
 
             <!-- Tab Content -->
             <div class="tab-content">
                 <!-- Patient Login -->
-                <div class="tab-pane fade show active" id="patient" role="tabpanel">
-                    <form method="POST">
-                        <input type="hidden" name="user_type" value="patient">
-                        <input type="hidden" name="csrf_token" value="<?= $_SESSION['csrf_token'] ?? '' ?>">
+                <div class="tab-pane fade <?= $active_tab === 'patient' ? 'show active' : '' ?>" id="patient" role="tabpanel" aria-labelledby="patient-tab">
+                    <form method="POST" novalidate id="patientForm">
+                        <input type="hidden" name="user_type" value="patient" />
+                        <input type="hidden" name="csrf_token" value="<?= $_SESSION['csrf_token'] ?>" />
 
                         <div class="mb-3">
-                            <label class="form-label" for="patient_email_or_phone">Patient ID </label>
-                            <input type="text" id="patient_email_or_phone" name="email_or_phone" class="form-control" placeholder="Enter email or phone" required>
+                            <label class="form-label" for="patient_email_or_phone">Email or Phone</label>
+                            <input type="text" id="patient_email_or_phone" name="email_or_phone" class="form-control" placeholder="Enter email or phone" required />
                         </div>
 
                         <div class="mb-5 position-relative">
                             <label class="form-label" for="patientPassword">Password</label>
-                            <input type="password" id="patientPassword" name="password" class="form-control" placeholder="Enter password" required>
-                            <span class="eye-toggle-wrapper" data-target="patientPassword" title="Show/Hide Password">
+                            <input type="password" id="patientPassword" name="password" class="form-control" placeholder="Enter password" required />
+                            <span class="eye-toggle-wrapper" data-target="patientPassword" title="Show/Hide Password" role="button" tabindex="0" aria-label="Toggle password visibility">
                                 <i class="fa-solid fa-eye"></i>
                             </span>
                         </div>
@@ -406,37 +484,36 @@ if (isset($_SESSION['login_success'])) {
                 </div>
 
                 <!-- Staff Login -->
-                <div class="tab-pane fade" id="staff" role="tabpanel">
-                    <form method="POST">
-                        <input type="hidden" name="user_type" value="staff">
-                        <input type="hidden" name="csrf_token" value="<?= $_SESSION['csrf_token'] ?? '' ?>">
+                <div class="tab-pane fade <?= $active_tab === 'staff' ? 'show active' : '' ?>" id="staff" role="tabpanel" aria-labelledby="staff-tab">
+                    <form method="POST" novalidate id="staffForm">
+                        <input type="hidden" name="user_type" value="staff" />
+                        <input type="hidden" name="csrf_token" value="<?= $_SESSION['csrf_token'] ?>" />
 
                         <div class="mb-3">
                             <label class="form-label" for="staff_email">Email</label>
-                            <input type="email" id="staff_email" name="email_or_phone" class="form-control" placeholder="staff@example.com" required>
+                            <input type="email" id="staff_email" name="email_or_phone" class="form-control" placeholder="staff@example.com" required />
                         </div>
 
-                        <div class="custom-select-wrapper mb-3">
+                        <div class="custom-select-wrapper mb-3" style="position: relative;">
                             <label class="form-label" for="roleDropdown">Role</label>
-                            <div class="custom-select-toggle form-control" id="roleDropdown" tabindex="0">
-                                <span class="selected-text">Select Role</span>
+                            <div class="custom-select-toggle form-control" id="roleDropdown" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="roleDropdownLabel" aria-activedescendant="">
+                                <span class="selected-text" id="roleDropdownLabel">Select Role</span>
                                 <span class="dropdown-icon">
                                     <i class="fa-solid fa-chevron-down"></i>
                                 </span>
-                                <ul class="custom-options" id="roleOptions">
-                                    <li data-value="admin">Admin</li>
-                                    <li data-value="doctor">Doctor</li>
-                                    <li data-value="staff">Staff</li>
-                                </ul>
                             </div>
-                            <input type="hidden" name="role" id="roleInput" required>
+                            <ul class="custom-options" role="listbox" tabindex="-1" aria-labelledby="roleDropdownLabel" id="roleOptions" style="display:none; margin:0; padding-left:0;">
+                                <li role="option" tabindex="0" data-value="admin" aria-selected="false">Admin</li>
+                                <li role="option" tabindex="0" data-value="doctor" aria-selected="false">Doctor</li>
+                                <li role="option" tabindex="0" data-value="staff" aria-selected="false">Staff</li>
+                            </ul>
+                            <input type="hidden" name="role" id="roleInput" required />
                         </div>
-
 
                         <div class="mb-5 position-relative">
                             <label class="form-label" for="staffPassword">Password</label>
-                            <input type="password" id="staffPassword" name="password" class="form-control" placeholder="Enter password" required>
-                            <span class="eye-toggle-wrapper" data-target="staffPassword" title="Show/Hide Password">
+                            <input type="password" id="staffPassword" name="password" class="form-control" placeholder="Enter password" required />
+                            <span class="eye-toggle-wrapper" data-target="staffPassword" title="Show/Hide Password" role="button" tabindex="0" aria-label="Toggle password visibility">
                                 <i class="fa-solid fa-eye"></i>
                             </span>
                         </div>
@@ -449,111 +526,167 @@ if (isset($_SESSION['login_success'])) {
     </div>
 
     <script>
-        const activeTabFromServer = "<?= $active_tab ?>";
+        // Password visibility toggle
+        document.querySelectorAll(".eye-toggle-wrapper").forEach(el => {
+            el.addEventListener("click", () => {
+                const targetId = el.dataset.target;
+                const input = document.getElementById(targetId);
+                if (input.type === "password") {
+                    input.type = "text";
+                    el.querySelector("i").classList.remove("fa-eye");
+                    el.querySelector("i").classList.add("fa-eye-slash");
+                } else {
+                    input.type = "password";
+                    el.querySelector("i").classList.remove("fa-eye-slash");
+                    el.querySelector("i").classList.add("fa-eye");
+                }
+            });
+
+            // Accessibility: toggle on enter/space key
+            el.addEventListener("keydown", e => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    el.click();
+                }
+            });
+        });
+
+        // Custom dropdown for staff role
+        const roleDropdown = document.getElementById('roleDropdown');
+        const roleOptions = document.getElementById('roleOptions');
+        const roleInput = document.getElementById('roleInput');
+        const selectedText = roleDropdown.querySelector('.selected-text');
+
+        function closeDropdown() {
+            roleOptions.style.display = 'none';
+            roleDropdown.setAttribute('aria-expanded', 'false');
+            roleOptions.classList.remove('expanded');
+        }
+
+        function openDropdown() {
+            roleOptions.style.display = 'block';
+            roleDropdown.setAttribute('aria-expanded', 'true');
+            roleOptions.classList.add('expanded');
+            roleOptions.focus();
+        }
+
+        if (roleDropdown) {
+            roleDropdown.addEventListener('click', () => {
+                if (roleOptions.style.display === 'block') {
+                    closeDropdown();
+                } else {
+                    openDropdown();
+                }
+            });
+
+            // Keyboard navigation for dropdown
+            roleDropdown.addEventListener('keydown', e => {
+                const options = Array.from(roleOptions.querySelectorAll('li'));
+                let focusedIndex = options.findIndex(opt => opt === document.activeElement);
+
+                switch (e.key) {
+                    case 'ArrowDown':
+                        e.preventDefault();
+                        if (roleOptions.style.display !== 'block') {
+                            openDropdown();
+                        } else {
+                            focusedIndex = (focusedIndex + 1) % options.length;
+                            options[focusedIndex].focus();
+                        }
+                        break;
+                    case 'ArrowUp':
+                        e.preventDefault();
+                        if (roleOptions.style.display !== 'block') {
+                            openDropdown();
+                        } else {
+                            focusedIndex = (focusedIndex - 1 + options.length) % options.length;
+                            options[focusedIndex].focus();
+                        }
+                        break;
+                    case 'Enter':
+                    case ' ':
+                        e.preventDefault();
+                        if (roleOptions.style.display === 'block') {
+                            if (document.activeElement.parentNode === roleOptions) {
+                                selectOption(document.activeElement);
+                            }
+                        } else {
+                            openDropdown();
+                        }
+                        break;
+                    case 'Escape':
+                        e.preventDefault();
+                        closeDropdown();
+                        roleDropdown.focus();
+                        break;
+                }
+            });
+
+            roleOptions.querySelectorAll('li').forEach(option => {
+                option.addEventListener('click', () => {
+                    selectOption(option);
+                });
+
+                option.addEventListener('keydown', e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        selectOption(option);
+                    }
+                });
+            });
+
+            function selectOption(option) {
+                const value = option.getAttribute('data-value');
+                const text = option.textContent;
+                roleInput.value = value;
+                selectedText.textContent = text;
+
+                // Update aria-selected
+                roleOptions.querySelectorAll('li').forEach(li => {
+                    li.setAttribute('aria-selected', 'false');
+                });
+                option.setAttribute('aria-selected', 'true');
+
+                closeDropdown();
+                roleDropdown.focus();
+            }
+
+            // Close dropdown on click outside
+            document.addEventListener('click', (e) => {
+                if (!roleDropdown.contains(e.target) && !roleOptions.contains(e.target)) {
+                    closeDropdown();
+                }
+            });
+        }
+
+        // Staff form validation (only for staff login)
+        const staffForm = document.getElementById('staffForm');
+        if (staffForm) {
+            staffForm.addEventListener('submit', function(e) {
+                const roleInput = document.getElementById('roleInput');
+                if (!roleInput || !roleInput.value) {
+                    e.preventDefault();
+                    alert('Please select a role.');
+                    if (roleDropdown) {
+                        roleDropdown.focus();
+                    }
+                }
+            });
+        }
+
+        // Optional: Auto-hide alerts after 3 seconds
+        window.addEventListener('load', () => {
+            const alertElements = document.querySelectorAll('#loginAlert, #successAlert');
+            alertElements.forEach(alert => {
+                setTimeout(() => {
+                    alert.style.display = 'none';
+                }, 3000);
+            });
+        });
     </script>
 
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-
-    <script>
-        function togglePassword(fieldId) {
-            const input = document.getElementById(fieldId);
-            const eyeIcon = document.querySelector(`[data-target="${fieldId}"] i`);
-            if (!input || !eyeIcon) return;
-
-            const isHidden = input.type === 'password';
-            input.type = isHidden ? 'text' : 'password';
-
-            eyeIcon.classList.toggle('fa-eye', !isHidden);
-            eyeIcon.classList.toggle('fa-eye-slash', isHidden);
-        }
-
-        document.addEventListener('DOMContentLoaded', function() {
-            // Maintain active tab after error
-            const patientTab = document.getElementById('patient-tab');
-            const staffTab = document.getElementById('staff-tab');
-
-            if (activeTabFromServer === 'staff') {
-                const staffTabTrigger = new bootstrap.Tab(staffTab);
-                staffTabTrigger.show();
-                document.getElementById('loginCard').classList.add('staff-theme');
-            } else {
-                const patientTabTrigger = new bootstrap.Tab(patientTab);
-                patientTabTrigger.show();
-                document.getElementById('loginCard').classList.remove('staff-theme');
-            }
-
-
-            // Hide alerts after 3 seconds
-            const alertSuccess = document.getElementById('successAlert');
-            const alertError = document.getElementById('loginAlert');
-
-            [alertSuccess, alertError].forEach(alertEl => {
-                if (alertEl) {
-                    setTimeout(() => {
-                        alertEl.classList.remove('show');
-                        alertEl.classList.add('fade');
-                        alertEl.style.opacity = 0;
-                        setTimeout(() => alertEl.remove(), 500); // optional
-                    }, 3000);
-                }
-            });
-
-            <?php if (!empty($show_success_toast)): ?>
-                setTimeout(() => {
-                    window.location.href = 'database.php';
-                }, 2000);
-            <?php endif; ?>
-
-            // Password toggle remains
-            document.querySelectorAll('.eye-toggle-wrapper').forEach(wrapper => {
-                wrapper.addEventListener('click', () => {
-                    const target = wrapper.getAttribute('data-target');
-                    if (target) togglePassword(target);
-                });
-            });
-        });
-
-
-        // Theme toggle (simplified)
-        const glassCard = document.getElementById('loginCard');
-        document.querySelectorAll('#loginTab button').forEach(tab => {
-            tab.addEventListener('click', () => {
-                if (tab.id === 'staff-tab') {
-                    glassCard.classList.add('staff-theme');
-                } else {
-                    glassCard.classList.remove('staff-theme');
-                }
-            });
-        });
-
-        const roleDropdown = document.getElementById('roleDropdown');
-        const roleOptions = document.getElementById('roleOptions');
-        const selectedText = roleDropdown.querySelector('.selected-text');
-        const roleInput = document.getElementById('roleInput');
-
-        roleDropdown.addEventListener('click', (e) => {
-            if (!roleOptions.classList.contains('expanded')) {
-                roleOptions.classList.add('expanded');
-            }
-            e.stopPropagation();
-        });
-
-        document.querySelectorAll('#roleOptions li').forEach(option => {
-            option.addEventListener('click', (e) => {
-                e.stopPropagation();
-                selectedText.textContent = option.textContent;
-                roleInput.value = option.dataset.value;
-                roleOptions.classList.remove('expanded');
-            });
-        });
-
-        document.addEventListener('click', function(e) {
-            if (!roleDropdown.contains(e.target) && !roleOptions.contains(e.target)) {
-                roleOptions.classList.remove('expanded');
-            }
-        });
-    </script>
 </body>
 
 </html>

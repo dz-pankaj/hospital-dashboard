@@ -1,18 +1,31 @@
 <?php
 session_start();
 
-// Redirect if login_success is not set
-if (!isset($_SESSION['login_success'])) {
+if (!isset($_SESSION['login_success']) || $_SESSION['login_success'] !== true) {
     header('Location: login.php');
     exit();
 }
 
-$user_type = $_SESSION['user_type'] ?? 'staff';
-$redirect_url = $user_type === 'patient' ? 'patients-dashboard.php' : 'database.php';
+$user_type = $_SESSION['user_type'] ?? '';
 
-// Remove the flag to prevent looping
 unset($_SESSION['login_success']);
+
+if ($user_type === 'patient') {
+    $redirect_url = 'patients-dashboard.php';
+} elseif ($user_type === 'admin' || $user_type === 'staff') {
+    $redirect_url = 'database.php';
+} else {
+    $redirect_url = 'login.php';
+}
+
+$_SESSION['can_access_database'] = true;
+$_SESSION['database_access_granted_time'] = time();
+
+header("Location: $redirect_url");
+exit();
 ?>
+
+
 <!DOCTYPE html>
 <html lang="en">
 
