@@ -1,16 +1,24 @@
 <?php
 session_start();
-
-// Prevent browser caching (important for logout security)
-header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
-header("Expires: Sat, 01 Jan 2000 00:00:00 GMT");
-header("Pragma: no-cache");
-
-// Redirect to login if not authenticated
 if (!isset($_SESSION['user_logged_in']) || $_SESSION['user_logged_in'] !== true) {
     header("Location: login.php");
     exit();
 }
+
+if (isset($_SESSION['can_access_database']) && $_SESSION['can_access_database'] === true) {
+    $granted_time = $_SESSION['database_access_granted_time'] ?? 0;
+
+    if (time() - $granted_time > 5) {
+        session_unset();
+        session_destroy();
+        header("Location: login.php");
+        exit();
+    }
+
+    unset($_SESSION['can_access_database']);
+    unset($_SESSION['database_access_granted_time']);
+}
+
 ?>
 
 <!DOCTYPE html>
@@ -177,16 +185,16 @@ if (!isset($_SESSION['user_logged_in']) || $_SESSION['user_logged_in'] !== true)
 
         <!-- Team -->
         <div class="text-uppercase text-white small">Team</div>
-        <a href="#" class="nav-link" data-src="dashboard-home.php" data-bs-toggle="tooltip" title="Staff Directory">
+        <a href="#" class="nav-link" data-src="" data-bs-toggle="tooltip" title="Staff Directory">
             <i class="fas fa-user-md"></i> <span>Staff</span>
         </a>
 
         <!-- System -->
         <div class="text-uppercase text-white small">System</div>
-        <a href="#" class="nav-link" data-src="dashboard-home.php" data-bs-toggle="tooltip" title="Notifications">
+        <a href="#" class="nav-link" data-src="" data-bs-toggle="tooltip" title="Notifications">
             <i class="fas fa-bell"></i> <span>Notifications</span>
         </a>
-        <a href="#" class="nav-link" data-src="dashboard-home.php" data-bs-toggle="tooltip" title="Settings">
+        <a href="#" class="nav-link" data-src="" data-bs-toggle="tooltip" title="Settings">
             <i class="fas fa-cog"></i> <span>Settings</span>
         </a>
 
