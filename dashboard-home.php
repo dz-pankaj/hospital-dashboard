@@ -1,324 +1,410 @@
 <!DOCTYPE html>
 <html lang="en">
+<?php
+require_once 'conn.php';
+$appStats = $conn->query("SELECT status, COUNT(*) as count FROM appointment_request GROUP BY status");
+$appointments = ['pending' => 0, 'accepted' => 0, 'declined' => 0];
+if ($appStats) {
+    while ($row = $appStats->fetch_assoc()) {
+        $appointments[strtolower($row['status'])] = $row['count'];
+    }
+}
+$emgStats = $conn->query("SELECT status, COUNT(*) as count FROM emergency_request GROUP BY status");
+$emergencies = ['pending' => 0, 'completed' => 0];
+if ($emgStats) {
+    while ($row = $emgStats->fetch_assoc()) {
+        $emergencies[strtolower($row['status'])] = $row['count'];
+    }
+}
+$doctorsRes = $conn->query("SELECT COUNT(*) AS total FROM Doctors");
+$doctors = $doctorsRes ? $doctorsRes->fetch_assoc()['total'] : 0;
+$lastUpdated = date('d M Y, h:i:s A');
+// Monthly appointment trends
+$monthlyApp = $conn->query("SELECT MONTH(preferred_date) as month, COUNT(*) as count FROM appointment_request GROUP BY MONTH(preferred_date)");
+$monthlyAppData = array_fill(1, 12, 0);
+if ($monthlyApp) {
+    while ($row = $monthlyApp->fetch_assoc()) {
+        $monthlyAppData[(int)$row['month']] = (int)$row['count'];
+    }
+}
+// Monthly emergency trends
+$monthlyEmg = $conn->query("SELECT MONTH(requested_at) as month, COUNT(*) as count FROM emergency_request GROUP BY MONTH(requested_at)");
+$monthlyEmgData = array_fill(1, 12, 0);
+if ($monthlyEmg) {
+    while ($row = $monthlyEmg->fetch_assoc()) {
+        $monthlyEmgData[(int)$row['month']] = (int)$row['count'];
+    }
+}
+$activities = [];
+$actApp = $conn->query("SELECT CONCAT('Appointment: ', full_name) as activity, preferred_date as time, status FROM appointment_request ORDER BY preferred_date DESC LIMIT 3");
+if ($actApp) {
+    while ($row = $actApp->fetch_assoc()) {
+        $activities[] = [
+            'activity' => $row['activity'],
+            'department' => 'Appointments',
+            'time' => $row['time'],
+            'status' => $row['status']
+        ];
+    }
+}
+$actEmg = $conn->query("SELECT CONCAT('Emergency: ', full_name) as activity, requested_at as time, status FROM emergency_request ORDER BY requested_at DESC LIMIT 2");
+if ($actEmg) {
+    while ($row = $actEmg->fetch_assoc()) {
+        $activities[] = [
+            'activity' => $row['activity'],
+            'department' => 'Emergency',
+            'time' => $row['time'],
+            'status' => $row['status']
+        ];
+    }
+}
+?>
 
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Mirai Hospital - Home</title>
-
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mirai Hospital Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-
     <style>
+        :root {
+            --primary: #1a73e8;
+            --secondary: #34a853;
+            --surface: #fff;
+            --background: #f6f8fc;
+            --accent: #fbbc05;
+            --danger: #ea4335;
+            --text-primary: #202124;
+            --text-secondary: #5f6368;
+        }
+
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #f0f4f8;
-            color: #2c3e50;
+            background: var(--background);
+            font-family: 'Inter', sans-serif;
+            color: var(--text-primary);
         }
 
-        .dash-heading {
-            margin-top: auto;
+        .main-wrapper {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 24px 32px 24px;
         }
 
-        .dash-heading h2 {
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 32px 0 16px 0;
+        }
+
+        .topbar h1 {
+            font-size: 2.2rem;
             font-weight: 700;
-            margin-bottom: 10px;
-            color: #007bff;
+            color: var(--primary);
+            margin: 0;
         }
 
-        .dash-heading p.subtitle {
-            font-size: 1.1rem;
-            color: #4a6572;
-            margin-bottom: 30px;
+        .topbar .last-updated {
+            color: var(--text-secondary);
+            font-size: 1rem;
         }
 
-        /* Cards container */
-        .cards-row {
+        .kpi-row {
             display: flex;
             gap: 24px;
-            flex-wrap: wrap;
-            margin-bottom: 50px;
+            margin-bottom: 24px;
         }
 
-        /* Individual card */
-        .card {
-            position: relative;
-            flex: 1 1 300px;
-            background: #ffffff;
-            border-radius: 12px;
-            box-shadow: 0 8px 20px rgb(0 0 0 / 0.1);
-            padding: 24px 22px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            transition: box-shadow 0.3s ease;
-            user-select: none;
-            overflow: hidden;
-        }
-
-        /* Absolute icon (big and semi-transparent in corner) */
-        .card::before {
-            content: attr(data-icon);
-            font-family: 'Font Awesome 5 Free';
-            font-weight: 900;
-            position: absolute;
-            top: -36px;
-            right: -16px;
-            font-size: 10rem;
-            color: rgba(0, 123, 255, 0.06);
-            pointer-events: none;
-        }
-
-        /* Card title */
-        .card-title {
-            font-weight: 700;
-            font-size: 1.4rem;
-            color: #007bff;
-            margin-bottom: 12px;
+        .kpi-card {
+            background: var(--surface);
+            border-radius: 18px;
+            box-shadow: 0 2px 8px rgba(26, 115, 232, 0.07);
             display: flex;
             align-items: center;
-            gap: 12px;
-        }
-
-        /* Card description */
-        .card-desc {
-            flex-grow: 1;
-            font-size: 1rem;
-            color: #4a6572;
-            margin-bottom: 25px;
-            line-height: 1.4;
-        }
-
-        /* Card button */
-        .card-btn {
-            align-self: flex-start;
-            padding: 10px 22px;
-            border: none;
-            background: #007bff;
-            color: #fff;
-            font-weight: 600;
-            border-radius: 30px;
-            cursor: pointer;
-            font-size: 1rem;
-            transition: background-color 0.3s ease, box-shadow 0.3s ease;
-            box-shadow: 0 4px 12px rgb(13 59 102 / 0.3);
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .card-btn:hover {
-            background: #076edbff;
-            box-shadow: 0 6px 18px rgb(20 74 138 / 0.5);
-        }
-
-
-        /* New Section - Hospital Overview */
-        .overview-section {
-            background: #ffffff;
-            border-radius: 12px;
-            padding: 30px 40px;
-            box-shadow: 0 8px 25px rgb(0 0 0 / 0.08);
-        }
-
-        .overview-title {
-            font-weight: 700;
-            font-size: 1.7rem;
-            margin-bottom: 25px;
-            color: #007bff;
-            text-align: center;
-        }
-
-        .overview-cards {
-            display: flex;
-            gap: 30px;
-            justify-content: center;
-            flex-wrap: wrap;
-        }
-
-        .overview-card {
-            background: #ffffff;
-            flex: 1 1 180px;
-            max-width: 220px;
-            border: 2px solid #007bff;
-            border-radius: 10px;
-            padding: 20px 25px;
-            text-align: center;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
-            user-select: none;
-            transition: background-color 0.3s ease, transform 0.3s ease;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .overview-card:hover {
-            transform: translateY(-0.3rem);
-            background-color: #f0f8ff;
-        }
-
-
-        .overview-icon {
-            font-size: 4rem;
-            color: #007bff;
-            pointer-events: none;
-            line-height: 1;
-            margin: 0;
+            min-width: 220px;
+            flex: 1;
             padding: 0;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .kpi-accent-bar {
+            width: 8px;
+            height: 100%;
+            background: var(--primary);
+            border-top-left-radius: 18px;
+            border-bottom-left-radius: 18px;
+        }
+
+        .kpi-content {
+            align-items: center;
+            width: 100%;
+            padding: 24px 24px 24px 20px;
+        }
+
+        .kpi-icon-circle {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 18px;
+            font-size: 2rem;
+        }
+
+        .kpi-blue {
+            background: #1a73e8;
+            color: #fff;
+        }
+
+        .kpi-green {
+            background: #34a853;
+            color: #fff;
+        }
+
+        .kpi-yellow {
+            background: #fbbc05;
+            color: #fff;
+        }
+
+        .kpi-red {
+            background: #ea4335;
+            color: #fff;
+        }
+
+        .kpi-label {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-primary);
             margin-bottom: 4px;
         }
 
-        .overview-icon i {
-            display: block;
-            line-height: 1;
-            margin: 0;
-            padding: 0;
-        }
-
-        .overview-number {
-            font-size: 1.8rem;
+        .kpi-value {
+            font-size: 2.1rem;
             font-weight: 700;
-            color: #007bff;
+            color: var(--text-primary);
         }
 
-        .overview-label {
-            font-size: 1rem;
-            color: #ffffffff;
+        .kpi-stack {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            margin-left: auto;
+        }
+
+        .status-completed {
+            background: #1a73e8 !important;
+            color: #fff !important;
+        }
+
+        .charts-section {
+            display: flex;
+            gap: 32px;
+            flex-wrap: wrap;
+
+        }
+
+        .chart-card {
+            background: var(--surface);
+            border-radius: 18px;
+            box-shadow: 0 2px 8px rgba(26, 115, 232, 0.07);
+            padding: 24px 20px 18px 20px;
+            flex: 1;
+            min-width: 340px;
+        }
+
+        .chart-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--primary);
+            margin-bottom: 18px;
+        }
+
+        .activity-section {
+            background: var(--surface);
+            border-radius: 18px;
+            box-shadow: 0 2px 8px rgba(26, 115, 232, 0.07);
+            padding: 24px 20px 18px 20px;
+        }
+
+        .activity-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--primary);
+            margin-bottom: 18px;
+        }
+
+        .activity-table th {
+            background: var(--background);
+            color: var(--text-secondary);
             font-weight: 500;
-            background-color: #007bff;
-            border-radius: 16px;
-            padding: 3px 6px;
         }
 
-        .chart-section {
-            background: #ffffff;
-            border-radius: 12px;
-            padding: 30px 40px;
-            box-shadow: 0 8px 25px rgb(0 0 0 / 0.08);
+        .status-pill {
+            border-radius: 20px;
+            padding: 4px 12px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #fff;
+            display: inline-block;
         }
 
-        /* Responsive */
-        @media (max-width: 768px) {
-            .cards-row {
-                flex-direction: column;
-            }
+        .status-success {
+            background: var(--secondary);
+        }
 
-            .overview-cards {
+        .status-pending {
+            background: var(--accent);
+            color: #202124;
+        }
+
+        .status-failed {
+            background: var(--danger);
+        }
+
+        @media (max-width: 900px) {
+            .charts-section {
                 flex-direction: column;
-                align-items: center;
             }
         }
     </style>
 </head>
 
 <body>
-    <div class="container">
-        <div class="dash-heading">
-            <h2>Welcome to Mirai Hospital Dashboard</h2>
-            <p class="subtitle">Manage your appointments and emergencies efficiently with real-time updates and insights.</p>
+    <div class="main-wrapper">
+        <div class="topbar">
+            <h1>Mirai Hospital Dashboard</h1>
+            <span class="last-updated">Last updated: <?= $lastUpdated ?></span>
         </div>
-
-        <div class="cards-row">
-            <div class="card" data-icon=""> <!-- Font Awesome Unicode for fa-calendar-alt -->
-                <div class="card-title">Appointment Requests</div>
-                <div class="card-desc">
-                    View and manage all appointment requests in one place to ensure smooth scheduling.
+        <div class="kpi-row">
+            <div class="kpi-card">
+                <div class="kpi-accent-bar"></div>
+                <div class="kpi-content">
+                    <div class="d-flex">
+                        <span class="kpi-icon-circle kpi-blue"><i class="fa-solid fa-calendar-check"></i></span>
+                        <span class="kpi-label">Total Appointments</span>
+                    </div>
+                    <div class="kpi-stack">
+                        <span class="kpi-value"><?= array_sum($appointments) ?></span>
+                    </div>
                 </div>
-                <button class="card-btn" data-target="appointment-request.php">
-                    <i class="fas fa-arrow-right"></i> Check Appointments
-                </button>
             </div>
-
-            <div class="card" data-icon=""> <!-- Font Awesome Unicode for fa-ambulance -->
-                <div class="card-title">Emergency Requests</div>
-                <div class="card-desc">
-                    Handle emergency requests swiftly and effectively with our dedicated tools and alerts.
+            <div class="kpi-card">
+                <div class="kpi-accent-bar" style="background: #34a853;"></div>
+                <div class="kpi-content">
+                    <div class="d-flex">
+                        <span class="kpi-icon-circle kpi-green"><i class="fa-solid fa-hourglass-half"></i></span>
+                        <span class="kpi-label">Pending Appointments</span>
+                    </div>
+                    <div class="kpi-stack">
+                        <span class="kpi-value"><?= $appointments['pending'] ?></span>
+                    </div>
                 </div>
-                <button class="card-btn" data-target="emergency-request.php">
-                    <i class="fas fa-arrow-right"></i> Check Emergencies
-                </button>
             </div>
-
+            <div class="kpi-card">
+                <div class="kpi-accent-bar" style="background: #ea4335;"></div>
+                <div class="kpi-content">
+                    <div class="d-flex">
+                        <span class="kpi-icon-circle kpi-red"><i class="fa-solid fa-triangle-exclamation"></i></span>
+                        <span class="kpi-label">Emergency Requests</span>
+                    </div>
+                    <div class="kpi-stack">
+                        <span class="kpi-value"><?= array_sum($emergencies) ?></span>
+                    </div>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-accent-bar" style="background: #fbbc05;"></div>
+                <div class="kpi-content">
+                    <div class="d-flex"> <span class="kpi-icon-circle kpi-yellow"><i class="fa-solid fa-hourglass-start"></i></span>
+                        <span class="kpi-label">Pending Emergencies</span>
+                    </div>
+                    <div class="kpi-stack">
+                        <span class="kpi-value"><?= $emergencies['pending'] ?></span>
+                    </div>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-accent-bar" style="background: #1a73e8;"></div>
+                <div class="kpi-content">
+                    <div class="d-flex">
+                        <span class="kpi-icon-circle kpi-blue"><i class="fa-solid fa-user-md"></i></span>
+                        <span class="kpi-label">Number of Doctors</span>
+                    </div>
+                    <div class="kpi-stack">
+                        <span class="kpi-value"><?= $doctors ?></span>
+                    </div>
+                </div>
+            </div>
         </div>
-
-        <section class="overview-section" aria-label="Hospital Overview">
-            <h3 class="overview-title">Hospital Overview</h3>
-            <div class="overview-cards">
-                <div class="overview-card" tabindex="0">
-                    <div class="overview-icon"><i class="fas fa-user-injured"></i></div>
-                    <div class="overview-number">12,540</div>
-                    <div class="overview-label">Patients Served</div>
-                </div>
-                <div class="overview-card" tabindex="0">
-                    <div class="overview-icon"><i class="fas fa-user-md"></i></div>
-                    <div class="overview-number">75+</div>
-                    <div class="overview-label">Doctors On Duty</div>
-                </div>
-                <div class="overview-card" tabindex="0">
-                    <div class="overview-icon"><i class="fas fa-procedures"></i></div>
-                    <div class="overview-number">24</div>
-                    <div class="overview-label">Active Wards</div>
-                </div>
-                <div class="overview-card" tabindex="0">
-                    <div class="overview-icon"><i class="fas fa-ambulance"></i></div>
-                    <div class="overview-number">30</div>
-                    <div class="overview-label">Emergency Vehicles</div>
+        <div class="charts-section" style="display:flex; gap:32px; align-items:flex-start;">
+            <div style="flex:2; min-width:340px; display:flex; flex-direction:column; gap:32px;">
+                <div class="chart-card">
+                    <div class="chart-title">Monthly Trends: Appointments & Emergencies</div>
+                    <canvas id="patientLineChart"></canvas>
                 </div>
             </div>
-        </section>
-        <section class="chart-section" aria-label="Cases Overview" style="margin-top: 50px;">
-            <h3 class="overview-title">Cases Overview</h3>
-            <canvas id="casesChart" style="max-width: 100%; height: 350px;"></canvas>
-        </section>
-
+            <div class="activity-section" style="flex:1; min-width:340px;">
+                <div class="activity-title">Recent Activities</div>
+                <ul class="list-group mb-3">
+                    <?php foreach ($activities as $row): ?>
+                        <li class="list-group-item d-flex justify-content-between align-items-center" style="border-radius:12px; margin-bottom:10px; box-shadow:0 1px 4px rgba(26,115,232,0.07);">
+                            <div>
+                                <div style="font-weight:600; color:var(--primary);">
+                                    <?= htmlspecialchars($row['activity']) ?>
+                                </div>
+                                <div style="font-size:0.95rem; color:var(--text-secondary);">
+                                    <?= htmlspecialchars($row['department']) ?> &bull; <?= htmlspecialchars(date('h:i A', strtotime($row['time']))) ?>
+                                </div>
+                            </div>
+                            <?php
+                            $statusClass = 'status-success';
+                            if (strtolower($row['status']) === 'pending') $statusClass = 'status-pending';
+                            elseif (strtolower($row['status']) === 'declined' || strtolower($row['status']) === 'failed') $statusClass = 'status-failed';
+                            elseif (strtolower($row['status']) === 'completed') $statusClass = 'status-completed';
+                            ?>
+                            <span class="status-pill <?= $statusClass ?>" title="<?= htmlspecialchars($row['status']) ?>">
+                                <i class="fa fa-circle me-1"></i><?= htmlspecialchars($row['status']) ?>
+                            </span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        </div>
     </div>
-
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        // When buttons are clicked, call parent's loadPageFromHome function
-        document.querySelectorAll('.card-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const targetPage = btn.getAttribute('data-target');
-                if (window.parent && window.parent.loadPageFromHome) {
-                    window.parent.loadPageFromHome(targetPage);
-                }
-            });
-        });
-
-
-
-        const ctx = document.getElementById('casesChart').getContext('2d');
-        let casesChart;
-
-        async function fetchCasesData() {
-            try {
-                const response = await fetch('get_cases_data.php');
-                const data = await response.json();
-                return data;
-            } catch (error) {
-                console.error('Error fetching cases data:', error);
-                return null;
-            }
-        }
-
-        function renderChart(data) {
-            if (casesChart) {
-                casesChart.destroy();
-            }
-
-            casesChart = new Chart(ctx, {
-                type: 'bar',
+        document.addEventListener("DOMContentLoaded", () => {
+            // Line Chart: Monthly Appointment & Emergency Trends
+            const lineCtx = document.getElementById('patientLineChart').getContext('2d');
+            new Chart(lineCtx, {
+                type: 'line',
                 data: {
-                    labels: ['Pending', 'Solved'],
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
                     datasets: [{
-                            label: 'Emergency Cases',
-                            data: [data.emergency.pending, data.emergency.solved],
-                            backgroundColor: 'rgba(255, 99, 132, 0.7)'
+                            label: 'Appointments',
+                            data: <?= json_encode(array_values($monthlyAppData)) ?>,
+                            borderColor: '#1a73e8',
+                            backgroundColor: 'rgba(26, 115, 232, 0.1)',
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#1a73e8'
                         },
                         {
-                            label: 'Appointment Cases',
-                            data: [data.appointment.pending, data.appointment.solved],
-                            backgroundColor: 'rgba(54, 162, 235, 0.7)'
+                            label: 'Emergencies',
+                            data: <?= json_encode(array_values($monthlyEmgData)) ?>,
+                            borderColor: '#ea4335',
+                            backgroundColor: 'rgba(234, 67, 53, 0.1)',
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#ea4335'
                         }
                     ]
                 },
@@ -326,43 +412,33 @@
                     responsive: true,
                     plugins: {
                         legend: {
-                            position: 'top',
-                        },
-                        title: {
-                            display: false,
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            title: {
-                                display: true,
-                                text: 'Number of Cases'
+                            display: true,
+                            labels: {
+                                color: '#333'
                             }
                         },
+                    },
+                    scales: {
                         x: {
-                            title: {
-                                display: true,
-                                text: 'Case Status'
+                            ticks: {
+                                color: '#555'
+                            },
+                            grid: {
+                                color: '#eee'
+                            }
+                        },
+                        y: {
+                            ticks: {
+                                color: '#555'
+                            },
+                            grid: {
+                                color: '#eee'
                             }
                         }
                     }
                 }
             });
-        }
-
-        async function updateChart() {
-            const data = await fetchCasesData();
-            if (data) {
-                renderChart(data);
-            }
-        }
-
-        // Initial load
-        updateChart();
-
-        // Optional: refresh chart every 60 seconds for live data
-        setInterval(updateChart, 60000);
+        });
     </script>
 </body>
 

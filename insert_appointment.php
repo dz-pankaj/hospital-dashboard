@@ -3,17 +3,19 @@ error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
 require_once 'conn.php';
+session_start();
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $fullName       = trim($_POST['full_name'] ?? '');
     $email          = trim($_POST['email'] ?? '');
-    $phoneNumber    = trim($_POST['phone_number'] ?? '');
+    $phoneNumber    = trim($_POST['phone'] ?? '');
     $department     = trim($_POST['department'] ?? '');
     $doctor         = trim($_POST['doctor'] ?? '');
     $preferredDate  = trim($_POST['preferred_date'] ?? '');
     $preferredTime  = trim($_POST['preferred_time'] ?? '');
     $message        = trim($_POST['message'] ?? '');
 
+    // Basic validation
     if (!$fullName || !$email || !$phoneNumber || !$department || !$doctor || !$preferredDate || !$preferredTime) {
         echo "❌ Please fill in all required fields.";
         exit;
@@ -25,16 +27,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     if (!preg_match('/^\d{10}$/', $phoneNumber)) {
-        echo "❌ Invalid phone number format.";
+        echo "❌ Invalid phone number format (must be 10 digits).";
         exit;
     }
 
+    if (empty($_SESSION['email_verified'])) {
+    }
+
+    // Insert into DB
     $stmt = $conn->prepare("INSERT INTO appointment_request 
         (full_name, email, phone_number, department, doctor, preferred_date, preferred_time, message, requested_at) 
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())");
 
     if (!$stmt) {
-        echo "❌ DB Error: " . $conn->error;
+        echo "❌ Database Error: " . $conn->error;
         exit;
     }
 
@@ -51,4 +57,3 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 } else {
     echo "Invalid request method.";
 }
-?>
