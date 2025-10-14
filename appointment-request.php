@@ -6,15 +6,15 @@ $result = $conn->query($sql);
 
 // Count summary
 $total = $result->num_rows;
-$pending = 0;
-$completed = 0;
+$accepted = 0;
+$declined = 0;
 if ($result->num_rows > 0) {
     while ($row = $result->fetch_assoc()) {
-        $status = $row['status'] ?? 'pending';
-        if ($status === 'pending') $pending++;
-        elseif ($status === 'completed') $completed++;
+        $status = $row['status'] ?? 'declined';
+        if ($status === 'accepted') $accepted++;
+        elseif ($status === 'declined') $declined++;
     }
-    $result->data_seek(0);  // Reset pointer
+    $result->data_seek(0);
 }
 ?>
 <!DOCTYPE html>
@@ -24,222 +24,231 @@ if ($result->num_rows > 0) {
     <meta charset="UTF-8" />
     <title>Appointment Requests</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
     <style>
-        body {
-            margin: 0;
-            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f4f6f9;
+        :root {
+            --primary: #1a73e8;
+            --background: #f6f8fc;
+            --card: #ffffff;
+            --text: #202124;
+            --border: #dadce0;
+            --success-bg: #e6f4ea;
+            --danger-bg: #fdecea;
         }
 
+        body {
+            margin: 0;
+            font-family: "Google Sans", "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: var(--background);
+            color: var(--text);
+        }
+
+        /* ======= TOPBAR ======= */
         .topbar {
-            background-color: white;
-            padding: 15px 20px;
+            width: 100%;
+            max-width: 1260px;
+            margin: 24px auto 10px auto;
+            background-color: var(--card);
+            border-radius: 14px;
+            padding: 16px 24px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
-            border-radius: 12px;
-            margin: 20px auto;
-            width: 96%;
-            max-width: 1200px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
         }
 
         .topbar h2 {
             margin: 0;
-            font-size: 24px;
-            color: #007bff;
-        }
-
-        .btn {
-            cursor: pointer;
-            border: none;
-            border-radius: 16px;
-            padding: 10px 18px;
-            font-size: 14px;
-            display: inline-flex;
-            align-items: center;
-            user-select: none;
-            text-decoration: none;
-            color: #007bff;
-        }
-
-        .print-btn,
-        .export-btn {
-            background-color: inherit;
-            border: 2px solid #007bff;
-            font-weight: bold;
-        }
-
-        .print-btn:hover,
-        .export-btn:hover {
-            background-color: #007bff;
-            color: white;
-        }
-
-        .print-btn i,
-        .export-btn i {
-            margin-right: 8px;
-        }
-
-        .top-filter-row {
-            width: 96%;
-            max-width: 1200px;
-            margin: 20px auto 10px auto;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 20px;
-            flex-wrap: wrap;
-        }
-
-        .summary-bar {
-            display: flex;
-            gap: 20px;
-            font-size: 15px;
-            color: #333;
-            background-color: #ffffff;
-            padding: 10px 16px;
-            border-radius: 12px;
-            flex: 1 1 60%;
-            min-width: 260px;
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
-        }
-
-        .summary-bar div strong {
-            color: #007bff;
-        }
-
-        .search-wrapper {
-            position: relative;
-            display: flex;
-            align-items: center;
-            flex: 1 1 25%;
-            min-width: 250px;
-        }
-
-        .search-wrapper i {
-            position: absolute;
-            left: 10px;
-            color: #007bff;
-            pointer-events: none;
-        }
-
-        .search-wrapper input {
-            width: 100%;
-            padding: 11px 12px 11px 36px;
-            font-size: 14px;
-            border: 1px solid #ccc;
-            border-radius: 16px;
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
-        }
-
-        table {
-            width: 96%;
-            max-width: 1200px;
-            margin: 20px auto 40px auto;
-            border-collapse: collapse;
-            background-color: white;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.07);
-            overflow: hidden;
-        }
-
-        th,
-        td {
-            padding: 2px 10px;
-            border-bottom: 1px solid #eee;
-            font-size: 14px;
-            text-align: left;
-            border: 1px solid #000;
-        }
-
-
-        th {
-            background-color: #007bff;
+            font-size: 22px;
             font-weight: 600;
-            color: white;
-            user-select: none;
-            text-align: center;
-        }
-
-        tbody tr:hover {
-            background-color: #eef8ff;
-        }
-
-        .status-completed-row {
-            background-color: #d4edda;
-        }
-
-        .status-pending-row {
-            background-color: #fff3cd;
-        }
-
-        .status-container {
+            color: var(--primary);
             display: flex;
             align-items: center;
             gap: 10px;
         }
 
+
+        .topbar-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 8px;
+            padding: 10px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .btn i {
+            font-size: 15px;
+        }
+
+        .print-btn,
+        .export-btn {
+            background-color: var(--card);
+            border: 1.5px solid var(--primary);
+            color: var(--primary);
+            text-decoration: none;
+        }
+
+        .print-btn:hover,
+        .export-btn:hover {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        /* ======= SUMMARY + SEARCH ======= */
+        .top-filter-row {
+            width: 95%;
+            max-width: 1300px;
+            margin: 10px auto 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: stretch;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .summary-bar {
+            flex: 1;
+            min-width: 320px;
+            background-color: var(--card);
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding: 14px 20px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.07);
+            font-size: 15px;
+        }
+
+        .summary-bar div strong {
+            color: var(--primary);
+        }
+
+        .search-wrapper {
+            flex: 0.6;
+            min-width: 280px;
+            position: relative;
+            background-color: var(--card);
+            border-radius: 30px;
+            box-shadow: 0 1px 5px rgba(0, 0, 0, 0.08);
+            transition: all 0.2s ease;
+        }
+
+        .search-wrapper:hover {
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+        }
+
+        .search-wrapper i {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--primary);
+            font-size: 16px;
+        }
+
+        .search-wrapper input {
+            width: 75%;
+            padding: 17px 20px 15px 42px;
+            border: none;
+            outline: none;
+            border-radius: 30px;
+            background-color: transparent;
+            font-size: 14px;
+            color: var(--text);
+        }
+
+        .search-wrapper input::placeholder {
+            color: #888;
+        }
+
+        /* ======= TABLE ======= */
+        table {
+            width: 96%;
+            max-width: 1300px;
+            margin: 24px auto 50px auto;
+            border-collapse: collapse;
+            background: var(--card);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        th,
+        td {
+            padding: 10px 14px;
+            font-size: 14px;
+            border-bottom: 1px solid #eee;
+            text-align: left;
+        }
+
+        th {
+            background-color: var(--primary);
+            color: white;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            text-align: center;
+        }
+
+        tbody tr:hover {
+            background-color: var(--background);
+        }
+
+        /* ======= STATUS COLORS ======= */
+        .status-accepted-row {
+            background-color: var(--success-bg) !important;
+        }
+
+        .status-declined-row {
+            background-color: var(--danger-bg) !important;
+        }
+
         .status-badge {
             padding: 6px 12px;
             border-radius: 8px;
-            font-weight: bold;
-            font-size: 0.9rem;
-        }
-
-        select.status-select {
-            background: transparent;
-            border: none;
-            outline: none;
-            appearance: none;
-            cursor: pointer;
-            width: 24px;
-            height: 24px;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='black' viewBox='0 0 16 16'%3E%3Cpath d='M1.5 5.5a.5.5 0 0 1 .8-.4L8 10.3l5.7-5.2a.5.5 0 0 1 .8.4v.6a.5.5 0 0 1-.8.4L8 11.7 2.3 6.5a.5.5 0 0 1-.8-.4v-.6z'/%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: center;
-            background-size: 12px;
-            color: transparent;
-        }
-
-        select.status-select option {
-            color: black;
-        }
-
-        .toast {
-            position: fixed;
-            top: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            background-color: #28a745;
-            color: white;
-            padding: 14px 24px;
-            border-radius: 8px;
-            display: none;
-            z-index: 1000;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
             font-weight: 600;
+            font-size: 13px;
+            text-transform: capitalize;
+            text-align: center;
+            display: inline-block;
+        }
+
+        .bg-accepted {
+            background-color: #34a853;
+            color: white;
+        }
+
+        .bg-declined {
+            background-color: #ea4335;
+            color: white;
         }
 
         @media print {
 
             .topbar,
-            .top-filter-row,
-            select.status-select,
-            .toast {
-                display: none !important;
+            .top-filter-row {
+                display: none;
             }
 
             table {
                 width: 100%;
+                box-shadow: none;
             }
-        }
 
-        @media (max-width: 768px) {
-
-            .topbar,
-            .top-filter-row,
-            .toast {
-                display: none;
+            th {
+                color: black;
+                background: #ddd;
             }
         }
     </style>
@@ -249,68 +258,6 @@ if ($result->num_rows > 0) {
             window.print();
         }
 
-        function showToast(msg) {
-            const t = document.getElementById('toast');
-            t.textContent = msg;
-            t.style.display = 'block';
-            setTimeout(() => {
-                t.style.display = 'none';
-            }, 3000);
-        }
-
-        function updateStatus(selectEl, id) {
-            const newStatus = selectEl.value;
-            const badge = document.getElementById('badge-' + id);
-            const row = selectEl.closest('tr');
-            const oldStatus = badge.textContent.toLowerCase();
-
-            if (!confirm(`Are you sure you want to change status to "${newStatus}"?`)) {
-                // revert select value to old status if cancelled
-                selectEl.value = oldStatus;
-                return;
-            }
-
-            // Update badge & row immediately
-            if (badge) {
-                badge.textContent = newStatus.charAt(0).toUpperCase() + newStatus.slice(1);
-                badge.className = 'status-badge badge ' + (newStatus === 'completed' ? 'bg-success' : 'bg-warning');
-            }
-            if (row) {
-                row.classList.remove('status-completed-row', 'status-pending-row');
-                row.classList.add(newStatus === 'completed' ? 'status-completed-row' : 'status-pending-row');
-            }
-
-            // Update summary counts live
-            updateSummaryCounts(oldStatus, newStatus);
-
-            fetch('update_appointment_status.php', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded'
-                    },
-                    body: 'id=' + encodeURIComponent(id) + '&status=' + encodeURIComponent(newStatus)
-                })
-                .then(r => r.text())
-                .then(text => {
-                    showToast('Status updated successfully!');
-                })
-                .catch(() => {
-                    alert('Error updating status.');
-                    // revert UI changes on error
-                    selectEl.value = oldStatus;
-                    if (badge) {
-                        badge.textContent = oldStatus.charAt(0).toUpperCase() + oldStatus.slice(1);
-                        badge.className = 'status-badge badge ' + (oldStatus === 'completed' ? 'bg-success' : 'bg-warning');
-                    }
-                    if (row) {
-                        row.classList.remove('status-completed-row', 'status-pending-row');
-                        row.classList.add(oldStatus === 'completed' ? 'status-completed-row' : 'status-pending-row');
-                    }
-                    updateSummaryCounts(newStatus, oldStatus);
-                });
-        }
-
-
         function filterTable() {
             const q = document.getElementById('searchInput').value.toLowerCase();
             document.querySelectorAll('table tbody tr').forEach(row => {
@@ -318,70 +265,42 @@ if ($result->num_rows > 0) {
             });
         }
 
-
-        function updateSummaryCounts(oldStatus, newStatus) {
-            const totalEl = document.getElementById('totalCount');
-            const pendingEl = document.getElementById('pendingCount');
-            const completedEl = document.getElementById('completedCount');
-
-            // Parse current counts
-            let total = parseInt(totalEl.textContent);
-            let pending = parseInt(pendingEl.textContent);
-            let completed = parseInt(completedEl.textContent);
-
-            // If status changed, update counts accordingly
-            if (oldStatus !== newStatus) {
-                if (oldStatus === 'pending') {
-                    pending--;
-                } else if (oldStatus === 'completed') {
-                    completed--;
-                }
-
-                if (newStatus === 'pending') {
-                    pending++;
-                } else if (newStatus === 'completed') {
-                    completed++;
-                }
-
-                // Update DOM
-                pendingEl.textContent = pending;
-                completedEl.textContent = completed;
-                // total stays same because we only change status, not number of appointments
-            }
-        }
-        // Auto refresh every 60 seconds to get latest data from server
-        setTimeout(() => {
-            location.reload();
-        }, 60000);
+        // Auto refresh every 60 seconds
+        setTimeout(() => location.reload(), 60000);
     </script>
 </head>
 
 <body>
     <div class="topbar">
         <h2>Appointment Requests</h2>
-        <div>
+        <div class="topbar-actions">
             <button class="btn print-btn" onclick="printPage()"><i class="fa fa-print"></i> Print</button>
-            <a href="" class="btn export-btn"><i class="fa fa-file-excel"></i> Export</a>
+            <a href="export_appointments.php" class="btn export-btn" target="_blank" rel="noopener"><i class="fa fa-file-excel"></i> Export</a>
         </div>
     </div>
 
-    <div class="top-filter-row">
+
+    <div class="top-filter-row" style="display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
         <div class="summary-bar">
             <div>Total Appointments: <strong id="totalCount"><?= $total ?></strong></div>
-            <div>Pending Requests: <strong id="pendingCount"><?= $pending ?></strong></div>
-            <div>Completed Appointments: <strong id="completedCount"><?= $completed ?></strong></div>
-
+            <div>Accepted: <strong id="acceptedCount"><?= $accepted ?></strong></div>
+            <div>Declined: <strong id="declinedCount"><?= $declined ?></strong></div>
         </div>
-
-        <div class="search-wrapper">
+        <div>
+            <select id="statusFilter" style="height: 50px; text-align: center;border-radius:16px; padding:8px; border:1px solid #0000001c; font-size:14px; color: #202124;">
+                <option value="all">All Statuses</option>
+                <option value="accepted">Accepted</option>
+                <option value="declined">Declined</option>
+            </select>
+        </div>
+        <div class="search-wrapper" style="min-width:280px; flex:1;">
             <i class="fa fa-search"></i>
-            <input type="text" id="searchInput" onkeyup="filterTable()" placeholder="Search by name, email, phone..." />
+            <input type="text" id="searchInput" onkeyup="filterTable()" placeholder="Search by name, email, phone...">
         </div>
     </div>
 
-    <div id="toast" class="toast"></div>
 
-    <table>
+    <table id="appointmentsTable">
         <thead>
             <tr>
                 <th>ID</th>
@@ -397,41 +316,63 @@ if ($result->num_rows > 0) {
                 <th>Status</th>
             </tr>
         </thead>
-        <tbody>
-            <?php
-            if ($result->num_rows > 0) {
-                while ($row = $result->fetch_assoc()) {
-                    $status = $row['status'] ?? 'pending';
-                    $rowClass = ($status === 'completed') ? 'status-completed-row' : 'status-pending-row';
-
-                    echo "<tr class='$rowClass'>";
-                    echo "<td>{$row['id']}</td>";
-                    echo "<td>" . htmlspecialchars($row['full_name']) . "</td>";
-                    echo "<td>" . htmlspecialchars($row['email']) . "</td>";
-                    echo "<td>" . htmlspecialchars($row['phone_number']) . "</td>";
-                    echo "<td>" . htmlspecialchars($row['department']) . "</td>";
-                    echo "<td>" . htmlspecialchars($row['doctor']) . "</td>";
-                    echo "<td>" . htmlspecialchars($row['preferred_date']) . "</td>";
-                    echo "<td>" . htmlspecialchars($row['preferred_time']) . "</td>";
-                    echo "<td>" . nl2br(htmlspecialchars($row['message'])) . "</td>";
-                    echo "<td>" . htmlspecialchars($row['requested_at']) . "</td>";
-                    echo "<td>";
-                    echo "<div class='status-container'>";
-                    echo "<span class='status-badge badge " . ($status === 'completed' ? 'bg-success' : 'bg-warning') . "' id='badge-{$row['id']}'>" . ucfirst($status) . "</span>";
-                    echo "<select class='status-select' onchange='updateStatus(this, {$row['id']})'>";
-                    echo "<option value='pending'" . ($status === 'pending' ? ' selected' : '') . ">Pending</option>";
-                    echo "<option value='completed'" . ($status === 'completed' ? ' selected' : '') . ">Completed</option>";
-                    echo "</select>";
-                    echo "</div>";
-                    echo "</td>";
-                    echo "</tr>";
-                }
-            } else {
-                echo "<tr><td colspan='11'>No appointment requests found.</td></tr>";
+        <?php
+        if ($result->num_rows > 0) {
+            $rows = [];
+            while ($row = $result->fetch_assoc()) {
+                $rows[] = $row;
             }
-            ?>
+            foreach ($rows as $row) {
+                $status = strtolower($row['status'] ?? 'declined');
+                $rowClass = ($status === 'accepted') ? 'status-accepted-row' : 'status-declined-row';
+                $badgeClass = ($status === 'accepted') ? 'bg-accepted' : 'bg-declined';
+                echo "<tr class='$rowClass' data-status='$status'>";
+                echo "<td>" . htmlspecialchars($row['id']) . "</td>";
+                echo "<td>" . htmlspecialchars($row['full_name']) . "</td>";
+                echo "<td>" . htmlspecialchars($row['email']) . "</td>";
+                echo "<td>" . htmlspecialchars($row['phone_number']) . "</td>";
+                echo "<td>" . htmlspecialchars($row['department']) . "</td>";
+                echo "<td>" . htmlspecialchars($row['doctor']) . "</td>";
+                echo "<td>" . htmlspecialchars($row['preferred_date']) . "</td>";
+                echo "<td>" . htmlspecialchars($row['preferred_time']) . "</td>";
+                echo "<td>" . nl2br(htmlspecialchars($row['message'])) . "</td>";
+                echo "<td>" . htmlspecialchars($row['requested_at']) . "</td>";
+                echo "<td><span class='status-badge $badgeClass'>" . ucfirst($status) . "</span></td>";
+                echo "</tr>";
+            }
+        } else {
+            echo "<tr><td colspan='11' style='text-align:center;'>No appointment requests found.</td></tr>";
+        }
+        ?>
         </tbody>
     </table>
+
+    <script>
+        function printPage() {
+            window.print();
+        }
+
+        function filterTable() {
+            const q = document.getElementById('searchInput').value.toLowerCase();
+            document.querySelectorAll('table tbody tr').forEach(row => {
+                row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+            });
+        }
+
+        document.getElementById('statusFilter').addEventListener('change', function() {
+            const val = this.value;
+            document.querySelectorAll('#appointmentsTable tbody tr').forEach(row => {
+                if (val === 'all' || row.getAttribute('data-status') === val) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+
+        // Auto refresh every 60 seconds
+        setTimeout(() => location.reload(), 60000);
+    </script>
 </body>
 
 </html>

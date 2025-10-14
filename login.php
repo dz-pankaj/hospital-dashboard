@@ -69,30 +69,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
-            $stmt = $conn->prepare("SELECT * FROM admin_dashboard_access WHERE email = ? AND role = ?");
-            $stmt->bind_param("ss", $email_or_phone, $role);
-            $stmt->execute();
-            $result = $stmt->get_result();
+            if ($role === 'doctor') {
+                // Doctor login from Doctors table
+                $stmt = $conn->prepare("SELECT * FROM Doctors WHERE email = ?");
+                $stmt->bind_param("s", $email_or_phone);
+                $stmt->execute();
+                $result = $stmt->get_result();
 
-            if ($result && $result->num_rows === 1) {
-                $user = $result->fetch_assoc();
-
-                // ✅ Now using password_verify (assuming stored hash)
-                if (password_verify($password, $user['password'])) {
-                    $_SESSION['user_logged_in'] = true;
-                    $_SESSION['user_type'] = $role;
-                    $_SESSION['user_id'] = $user['id'];
-                    $_SESSION['user_name'] = $user['name'];
-                    $_SESSION['login_success'] = "Login successful! Welcome back, " . htmlspecialchars($user['name']) . ".";
-
-                    $_SESSION['redirect_after_login'] = ($role === 'admin') ? 'database.php' : 'staff-dashboard.php';
-
-                    header("Location: login.php");
-                    exit;
+                if ($result && $result->num_rows === 1) {
+                    $user = $result->fetch_assoc();
+                    if (password_verify($password, $user['password_hash'])) {
+                        $_SESSION['user_logged_in'] = true;
+                        $_SESSION['user_type'] = 'doctor';
+                        $_SESSION['user_id'] = $user['id'];
+                        $_SESSION['user_name'] = $user['name'];
+                        $_SESSION['doctor_name'] = $user['name'];
+                        $_SESSION['doctor_email'] = $user['email'];
+                        $_SESSION['login_success'] = "Login successful! Welcome Dr. " . htmlspecialchars($user['name']) . ".";
+                        $_SESSION['redirect_after_login'] = 'doctor_dashboard.php';
+                        header("Location: login.php");
+                        exit;
+                    }
                 }
-            }
+                $_SESSION['login_error'] = "Invalid doctor email or password.";
+            } else {
+                // Admin and staff login from admin_dashboard_access
+                $stmt = $conn->prepare("SELECT * FROM admin_dashboard_access WHERE email = ? AND role = ?");
+                $stmt->bind_param("ss", $email_or_phone, $role);
+                $stmt->execute();
+                $result = $stmt->get_result();
 
-            $_SESSION['login_error'] = "Invalid email or password.";
+                if ($result && $result->num_rows === 1) {
+                    $user = $result->fetch_assoc();
+                    if (password_verify($password, $user['password'])) {
+                        $_SESSION['user_logged_in'] = true;
+                        $_SESSION['user_type'] = $role;
+                        $_SESSION['user_id'] = $user['id'];
+                        $_SESSION['user_name'] = $user['name'];
+                        $_SESSION['login_success'] = "Login successful! Welcome back, " . htmlspecialchars($user['name']) . ".";
+                        if ($role === 'admin') {
+                            $_SESSION['redirect_after_login'] = 'database.php';
+                        } else {
+                            $_SESSION['redirect_after_login'] = 'staff-dashboard.php';
+                        }
+                        header("Location: login.php");
+                        exit;
+                    }
+                }
+                $_SESSION['login_error'] = "Invalid email or password.";
+            }
         } else {
             $_SESSION['login_error'] = "All fields are required.";
         }
@@ -124,207 +149,175 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        #pageWrapper {
-            min-height: 100vh;
-            background-color: #f0f0f0;
-            background-size: cover;
-            background-repeat: no-repeat;
-            background-position: center;
-            opacity: 0;
-            transition: opacity 1s ease-in-out;
-            z-index: -8888;
-        }
-
+        /* ===== GLOBAL PAGE ===== */
         body {
             font-family: 'Poppins', sans-serif;
-            background: linear-gradient(to right, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.5)),
+            background: linear-gradient(to right, rgba(25, 25, 25, 0.8), rgba(0, 0, 0, 0.7)),
                 url('images/login-bg11.jpg') center center / cover no-repeat;
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
             padding: 20px;
-            position: relative;
-            overflow: hidden;
             color: #fff;
+            overflow: hidden;
         }
 
+        #pageWrapper {
+            min-height: 100vh;
+            background-color: #f5f7fa;
+            opacity: 0;
+            transition: opacity 1s ease-in-out;
+        }
+
+        /* ===== LOGIN WRAPPER ===== */
         .login-wrapper {
             text-align: center;
             color: #fff;
-            margin-bottom: 2.5rem;
+            margin-bottom: 2rem;
+            letter-spacing: 0.5px;
         }
 
         .glass-card {
-            background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border-radius: 2rem;
-            padding: 1rem 2rem 2.5rem;
-            max-width: 480px;
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border-radius: 1.75rem;
+            padding: 2rem;
+            max-width: 460px;
             width: 100%;
             color: #fff;
-            box-shadow: 0 15px 50px rgba(0, 0, 0, 0.4);
-            transition: background 0.5s ease, color 0.5s ease;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            transition: all 0.3s ease;
         }
 
+        .glass-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+        }
+
+        /* ===== TABS ===== */
         .nav-tabs {
-            border-bottom: none;
-            margin-bottom: 1.5rem;
+            border: none;
             display: flex;
             justify-content: center;
-            width: 100%;
-        }
-
-        .nav-tabs .nav-item {
-            flex: 1;
-            text-align: center;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
         }
 
         .nav-tabs .nav-link {
-            background: transparent;
             border: none;
+            background: transparent;
             color: rgba(255, 255, 255, 0.6);
             font-weight: 500;
-            font-size: 1.15rem;
-            padding: 1rem 0;
+            font-size: 1.1rem;
+            padding: 0.8rem 1rem;
             position: relative;
-            transition: color 0.3s ease;
+            transition: all 0.3s ease;
+            border-radius: 0.5rem;
         }
 
         .nav-tabs .nav-link:hover {
             color: #fff;
-        }
-
-        .nav-tabs .nav-link::after {
-            content: '';
-            position: absolute;
-            bottom: 0;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 0;
-            height: 4px;
-            background: linear-gradient(90deg, #007bff, #00d4ff);
-            transition: width 0.3s ease;
+            background: rgba(255, 255, 255, 0.08);
         }
 
         .nav-tabs .nav-link.active {
             color: #fff;
             font-weight: 600;
-            background-color: transparent;
+            background: linear-gradient(45deg, #007bff, #00d4ff);
+            box-shadow: 0 0 8px rgba(0, 191, 255, 0.3);
         }
 
-        .nav-tabs .nav-link.active::after {
-            width: 100%;
-        }
-
+        /* ===== FORM FIELDS ===== */
         .form-label {
-            color: rgba(255, 255, 255, 0.85);
+            color: rgba(255, 255, 255, 0.9);
             font-weight: 500;
-            margin-bottom: 0.5rem;
+            margin-bottom: 0.4rem;
             display: block;
+            font-size: 0.95rem;
         }
 
         .form-control {
-            background: rgba(255, 255, 255, 0.1);
-            border: 0;
+            background: rgba(255, 255, 255, 0.15);
+            border: none;
             color: #fff;
-            padding: 0.85rem 1.2rem;
+            padding: 0.9rem 1.2rem;
             border-radius: 0.75rem;
+            transition: all 0.3s ease;
             width: 100%;
-            transition: all 0.3s ease-in-out;
         }
 
         .form-control:focus {
-            background: rgba(255, 255, 255, 0.2);
-            box-shadow: none !important;
-            outline: none !important;
-            color: #fff;
+            background: rgba(255, 255, 255, 0.25);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(0, 191, 255, 0.3);
         }
 
         .form-control::placeholder {
-            color: rgba(255, 255, 255, 0.6);
+            color: rgba(255, 255, 255, 0.7);
         }
 
+        /* ===== BUTTONS ===== */
         .btn-primary {
-            background: linear-gradient(45deg, #007bff, #00d4ff);
+            background: linear-gradient(45deg, #007bff, #00c3ff);
             border: none;
             font-weight: 600;
-            padding: 0.85rem 1.75rem;
+            padding: 0.9rem 1.75rem;
             border-radius: 0.75rem;
-            box-shadow: 0 6px 20px rgba(0, 123, 255, 0.4);
             width: 100%;
+            box-shadow: 0 8px 25px rgba(0, 191, 255, 0.35);
             transition: all 0.3s ease-in-out;
+            color: #fff;
         }
 
         .btn-primary:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 8px 25px rgba(0, 191, 255, 0.6);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 191, 255, 0.55);
             background: linear-gradient(45deg, #00d4ff, #007bff);
         }
 
+        /* ===== PASSWORD TOGGLE ===== */
         .eye-toggle-wrapper {
             position: absolute;
-            top: 55%;
+            top: 50%;
             right: 1rem;
             cursor: pointer;
             font-size: 1.2rem;
-            color: rgba(255, 255, 255, 0.6);
+            color: rgba(255, 255, 255, 0.65);
+            transition: color 0.3s ease;
         }
 
         .eye-toggle-wrapper:hover {
             color: #fff;
         }
 
-        .tab-pane {
-            animation: fadeIn 0.5s ease-in-out;
-        }
-
+        /* ===== MESSAGES ===== */
         .error {
             color: #ff4d4f;
-            background-color: #ffe6e6;
+            background: rgba(255, 77, 79, 0.15);
             padding: 10px;
-            border-radius: 16px;
+            border-radius: 12px;
             margin-bottom: 15px;
             text-align: center;
-            font-weight: bold;
+            font-weight: 500;
         }
 
         .success {
             color: #28a745;
-            background-color: #d4edda;
+            background: rgba(40, 167, 69, 0.15);
             padding: 10px;
-            border-radius: 16px;
+            border-radius: 12px;
             margin-bottom: 15px;
             text-align: center;
-            font-weight: bold;
+            font-weight: 500;
         }
 
-
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(10px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        /* === STAFF THEME FIXED CONTRAST === */
+        /* ===== STAFF THEME ===== */
         .staff-theme {
             background: linear-gradient(135deg, #004e92, #000428);
             border: none !important;
-            color: #000000ff;
         }
 
         .staff-theme .form-label,
@@ -339,69 +332,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             border: 1px solid #ddd;
         }
 
-        .staff-theme .eye-toggle-wrapper {
-            color: #555;
-        }
-
         .staff-theme .form-control::placeholder {
             color: #555;
         }
 
-        .staff-theme .custom-select-toggle {
-            background: rgba(255, 255, 255, 0.95);
-            color: #000;
-            border: 1px solid #ddd;
-            position: relative;
-            z-index: 2;
-        }
-
         .staff-theme .btn-primary {
-            background: rgba(0, 0, 0, 0);
-            color: rgba(0, 123, 255, 1);
-            font-weight: 700;
+            background: rgba(0, 123, 255, 0.85);
+            color: #fff;
+            font-weight: 600;
         }
 
         .staff-theme .btn-primary:hover {
-            color: #007bff;
-            box-shadow: 0 8px 25px rgba(0, 123, 255, 0.5);
+            background: #007bff;
+            box-shadow: 0 8px 20px rgba(0, 123, 255, 0.5);
         }
 
+        /* ===== CUSTOM DROPDOWN ===== */
         .custom-select-wrapper {
+            position: relative;
             width: 100%;
         }
 
         #roleDropdown {
-            background: rgba(255, 255, 255, 0.85);
+            background: rgba(255, 255, 255, 0.9);
             display: flex;
             justify-content: space-between;
+            align-items: center;
             cursor: pointer;
-        }
-
-        .selected-text,
-        .dropdown-icon {
-            color: #555;
+            border-radius: 0.75rem;
+            padding: 0.75rem 1rem;
+            border: 1px solid #ddd;
+            color: #333;
         }
 
         .custom-options {
             position: absolute;
-            top: calc(100% + 1px);
+            top: calc(100% + 4px);
             left: 0;
-            z-index: 9999;
+            width: 100%;
             background: #fff;
             color: #333;
             border-radius: 0.75rem;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
             overflow: hidden;
             max-height: 0;
-            transition: max-height 0.2s ease-in-out, transform 0.3s ease;
+            transition: max-height 0.3s ease;
+            z-index: 10;
             list-style: none;
             padding: 0;
-            width: 100%;
-            /* optional: fixed width */
         }
 
         .custom-options.expanded {
-            max-height: 300px;
+            max-height: 250px;
         }
 
         .custom-options li {
@@ -411,8 +393,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         .custom-options li:hover {
-            background: #e2e2e2;
-            transform: scale(1.03);
+            background: #f0f0f0;
+        }
+
+        /* ===== ANIMATIONS ===== */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .tab-pane {
+            animation: fadeIn 0.4s ease-in-out;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 576px) {
+            .glass-card {
+                padding: 1.5rem;
+                border-radius: 1.25rem;
+            }
+
+            .nav-tabs .nav-link {
+                font-size: 1rem;
+                padding: 0.7rem;
+            }
         }
     </style>
 

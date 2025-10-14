@@ -13,206 +13,254 @@ $result = $conn->query($sql);
     <title>Emergency Requests</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
     <style>
-        body {
-            margin: 0;
-            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f4f6f9;
+        :root {
+            --primary: #1a73e8;
+            --secondary: #e8f0fe;
+            --success: #34a853;
+            --warning: #fbbc04;
+            --background: #f6f8fc;
+            --text: #202124;
+            --card: #ffffff;
+            --border: #dadce0;
         }
 
+        body {
+            margin: 0;
+            font-family: "Google Sans", "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: var(--background);
+            color: var(--text);
+        }
+
+        /* ======= TOPBAR ======= */
         .topbar {
-            background-color: white;
-            padding: 15px 20px;
+            width: 100%;
+            max-width: 1260px;
+            margin: 24px auto 10px auto;
+            background-color: var(--card);
+            border-radius: 14px;
+            padding: 16px 24px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
-            border-radius: 12px;
-            margin: 20px auto;
-            width: 96%;
-            max-width: 1200px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            transition: all 0.3s ease;
         }
 
         .topbar h2 {
             margin: 0;
-            font-size: 24px;
-            color: #007bff;
-        }
-
-        .btn {
-            cursor: pointer;
-            border: none;
-            border-radius: 16px;
-            padding: 10px 18px;
-            font-size: 14px;
-            display: inline-flex;
-            align-items: center;
-            user-select: none;
-            text-decoration: none;
-            color: #007bff;
-        }
-
-        .print-btn,
-        .export-btn {
-            background-color: inherit;
-            border: 2px solid #007bff;
-            font-weight: bold;
-            text-decoration: none;
-        }
-
-        .print-btn:hover,
-        .export-btn:hover {
-            background-color: #007bff;
-            color: white;
-        }
-
-        .print-btn i,
-        .export-btn i {
-            margin-right: 8px;
-        }
-
-        .top-filter-row {
-            width: 96%;
-            max-width: 1200px;
-            margin: 20px auto 10px auto;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 20px;
-            flex-wrap: wrap;
-        }
-
-        .summary-bar {
-            display: flex;
-            gap: 20px;
-            font-size: 15px;
-            color: #333;
-            background-color: #ffffff;
-            padding: 10px 16px;
-            border-radius: 12px;
-            flex: 1 1 60%;
-            min-width: 260px;
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
-        }
-
-        .summary-bar div strong {
-            color: #007bff;
-        }
-
-        .search-wrapper {
-            position: relative;
-            display: flex;
-            align-items: center;
-            flex: 1 1 25%;
-            min-width: 250px;
-        }
-
-        .search-wrapper i {
-            position: absolute;
-            left: 10px;
-            color: #007bff;
-            pointer-events: none;
-        }
-
-        .search-wrapper input {
-            width: 100%;
-            padding: 11px 12px 11px 36px;
-            font-size: 14px;
-            border: 1px solid #ccc;
-            border-radius: 16px;
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
-        }
-
-        table {
-            width: 96%;
-            max-width: 1200px;
-            margin: 20px auto 40px auto;
-            border-collapse: collapse;
-            background: white;
-            overflow: hidden;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.07);
-        }
-
-        th,
-        td {
-            padding: 1px 16px;
-            border-bottom: 1px solid #eee;
-            font-size: 14px;
-            text-align: left;
-            border: 1px solid #000;
-        }
-
-        th {
-            background-color: #007bff;
+            font-size: 22px;
             font-weight: 600;
-            color: white;
-            user-select: none;
-            text-align: center;
-        }
-
-        tbody tr:hover {
-            background-color: #eef8ff;
-        }
-
-        .status-completed-row {
-            background-color: #d4edda;
-        }
-
-        .status-pending-row {
-            background-color: #fff3cd;
-        }
-
-        .status-container {
+            color: var(--primary);
             display: flex;
             align-items: center;
             gap: 10px;
         }
 
+
+        .topbar-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        /* ======= BUTTONS ======= */
+        .btn {
+            border: none;
+            border-radius: 8px;
+            padding: 10px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .btn i {
+            font-size: 15px;
+        }
+
+        .print-btn,
+        .export-btn {
+            background-color: var(--card);
+            border: 1.5px solid var(--primary);
+            color: var(--primary);
+            text-decoration: none;
+        }
+
+        .print-btn:hover,
+        .export-btn:hover {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        /* ======= SUMMARY + SEARCH ======= */
+        .top-filter-row {
+            width: 96%;
+            max-width: 1300px;
+            margin: 10px auto 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: stretch;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .summary-bar {
+            flex: 1;
+            min-width: 320px;
+            background-color: var(--card);
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding: 14px 20px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.07);
+            font-size: 15px;
+        }
+
+        .summary-bar div strong {
+            color: var(--primary);
+        }
+
+        .search-wrapper {
+            flex: 0.6;
+            min-width: 280px;
+            position: relative;
+            background-color: var(--card);
+            border-radius: 30px;
+            box-shadow: 0 1px 5px rgba(0, 0, 0, 0.08);
+            transition: all 0.2s ease;
+        }
+
+        .search-wrapper:hover {
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+        }
+
+        .search-wrapper i {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--primary);
+            font-size: 16px;
+        }
+
+        .search-wrapper input {
+            width: 50%;
+            padding: 17px 20px 15px 42px;
+            border: none;
+            outline: none;
+            border-radius: 30px;
+            background-color: transparent;
+            font-size: 14px;
+            color: var(--text);
+        }
+
+        .search-wrapper input::placeholder {
+            color: #888;
+        }
+
+        /* ======= TABLE ======= */
+        table {
+            width: 96%;
+            max-width: 1300px;
+            margin: 24px auto 50px auto;
+            border-collapse: collapse;
+            background: var(--card);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        th,
+        td {
+            padding: 12px 16px;
+            font-size: 14px;
+            border-bottom: 1px solid #eee;
+            text-align: left;
+        }
+
+        th {
+            background-color: var(--primary);
+            color: white;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            text-align: center;
+        }
+
+        tbody tr:hover {
+            background-color: var(--secondary);
+        }
+
+        /* ======= STATUS ======= */
+        .status-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            justify-content: center;
+        }
+
         .status-badge {
             padding: 6px 12px;
             border-radius: 8px;
-            font-weight: bold;
-            font-size: 0.9rem;
+            font-weight: 600;
+            font-size: 13px;
+            text-transform: capitalize;
+        }
+
+        .bg-success {
+            background-color: var(--success);
+            color: white;
+        }
+
+        .bg-warning {
+            background-color: var(--warning);
+            color: black;
         }
 
         select.status-select {
-            background: transparent;
-            border: none;
-            outline: none;
-            appearance: none;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 4px;
             cursor: pointer;
-            width: 24px;
-            height: 24px;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='black' viewBox='0 0 16 16'%3E%3Cpath d='M1.5 5.5a.5.5 0 0 1 .8-.4L8 10.3l5.7-5.2a.5.5 0 0 1 .8.4v.6a.5.5 0 0 1-.8.4L8 11.7 2.3 6.5a.5.5 0 0 1-.8-.4v-.6z'/%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: center;
-            background-size: 12px;
-            color: transparent;
+            outline: none;
+            font-size: 13px;
         }
 
-        .status-select option {
-            color: black;
-            padding: 10px 20px;
-            font-size: 14px;
+        select.status-select:hover {
+            border-color: var(--primary);
         }
 
-
-
+        /* ======= TOAST ======= */
         .toast {
             position: fixed;
-            top: 20px;
+            top: 24px;
             left: 50%;
             transform: translateX(-50%);
-            background-color: #28a745;
+            background-color: var(--success);
             color: white;
-            padding: 14px 24px;
+            padding: 12px 24px;
             border-radius: 8px;
             display: none;
             z-index: 1000;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
             font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
         }
 
+        /* ======= ROW COLORS ======= */
+        .status-completed-row {
+            background-color: #e6f4ea !important;
+        }
 
+        .status-pending-row {
+            background-color: #fff8e1 !important;
+        }
+
+        /* ======= PRINT MODE ======= */
         @media print {
 
             .topbar,
@@ -220,8 +268,19 @@ $result = $conn->query($sql);
             .toast {
                 display: none;
             }
+
+            table {
+                width: 100%;
+                box-shadow: none;
+            }
+
+            th {
+                color: black;
+                background: #ddd;
+            }
         }
     </style>
+
 
     <script>
         function updateStatus(selectEl, id) {
@@ -353,11 +412,12 @@ $result = $conn->query($sql);
             $total = $result->num_rows;
             $pending = 0;
             $completed = 0;
+            $rows = [];
             while ($row = $result->fetch_assoc()) {
                 if ($row['status'] === 'pending') $pending++;
                 if ($row['status'] === 'completed') $completed++;
+                $rows[] = $row;
             }
-            $result->data_seek(0);
             ?>
             <div>Total Emergency Cases: <strong id="totalCount"><?= $total ?></strong></div>
             <div>Pending Cases: <strong id="pendingCount"><?= $pending ?></strong></div>
@@ -378,7 +438,7 @@ $result = $conn->query($sql);
                 <th>Full Name</th>
                 <th>Phone</th>
                 <th>Location</th>
-                <th>Emergency Type</th>
+                <th>Emergency</th>
                 <th>Message</th>
                 <th>Requested At</th>
                 <th>Status</th>
@@ -386,10 +446,9 @@ $result = $conn->query($sql);
         </thead>
         <tbody>
             <?php
-            while ($row = $result->fetch_assoc()) {
+            foreach ($rows as $row) {
                 $status = $row['status'] ?? 'pending';
                 $rowClass = $status === 'completed' ? 'status-completed-row' : 'status-pending-row';
-
                 echo "<tr id='row-{$row['id']}' class='$rowClass'>";
                 echo "<td>{$row['id']}</td>";
                 echo "<td>" . htmlspecialchars($row['full_name']) . "</td>";
@@ -399,14 +458,13 @@ $result = $conn->query($sql);
                 echo "<td>" . nl2br(htmlspecialchars($row['message'])) . "</td>";
                 echo "<td>{$row['requested_at']}</td>";
                 echo "<td>
-                <div class='status-container'>
-                  <span class='status-badge badge " . ($status === 'completed' ? 'bg-success' : 'bg-warning') . "' id='badge-{$row['id']}'>" . ucfirst($status) . "</span>
-                  <select class='status-select' onchange='updateStatus(this, {$row['id']})'>
-                    <option value='pending'" . ($status === 'pending' ? ' selected' : '') . ">Pending</option>
-                    <option value='completed'" . ($status === 'completed' ? ' selected' : '') . ">Completed</option>
-                  </select>
-                </div>
-              </td>";
+                                <div class='status-container'>
+                                    <select class='status-select' onchange='updateStatus(this, {$row['id']})'>
+                                        <option value='pending'" . ($status === 'pending' ? ' selected' : '') . ">Pending</option>
+                                        <option value='completed'" . ($status === 'completed' ? ' selected' : '') . ">Completed</option>
+                                    </select>
+                                </div>
+                            </td>";
                 echo "</tr>";
             }
             ?>
