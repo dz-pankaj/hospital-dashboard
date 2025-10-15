@@ -30,7 +30,7 @@ try {
     $mail->Host       = 'smtp.gmail.com';
     $mail->SMTPAuth   = true;
     $mail->Username = 'pankaj.dazonn@gmail.com';
-    $mail->Password = 'nvpu hofi bqri pdoq';
+    $mail->Password = 'kqfn lvhv fuyv rtnp';
     $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
     $mail->Port       = 587;
 

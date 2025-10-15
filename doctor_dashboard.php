@@ -365,12 +365,13 @@ $pastRes = $stmtPast->get_result();
         .past-card {
             background: var(--card);
             border-radius: 12px;
-            padding: 14px;
+            padding: 12px;
             border-left: 6px solid transparent;
             box-shadow: var(--shadow);
             display: flex;
             flex-direction: column;
-            gap: 10px
+            gap: 8px;
+            font-size: 0.9rem
         }
 
         .past-card:hover {
@@ -460,18 +461,24 @@ $pastRes = $stmtPast->get_result();
         .schedule-card {
             background: var(--card);
             border-radius: 12px;
-            padding: 14px;
+            padding: 12px;
             border-left: 6px solid rgba(26, 115, 232, 0.18);
             box-shadow: var(--shadow);
             display: flex;
             flex-direction: column;
-            gap: 10px
+            gap: 8px;
+            font-size: 0.9rem
+        }
+
+        .schedule-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(12, 28, 56, 0.08)
         }
 
         .schedule-head {
             display: flex;
             justify-content: space-between;
-            align-items: flex-start
+            align-items: center
         }
 
         .appt-id {
@@ -677,44 +684,32 @@ $pastRes = $stmtPast->get_result();
                         <div>No scheduled appointments right now.</div>
                     </div>
                 <?php else: ?>
-                    <div class="schedule-grid">
+                    <div class="past-grid">
                         <?php while ($row = $acceptedRes->fetch_assoc()): ?>
-                            <div class="schedule-card">
-                                <div class="schedule-head">
+                            <div class="past-card accepted">
+                                <div style="display:flex;justify-content:space-between;align-items:center">
                                     <div>
                                         <div style="font-weight:700;font-size:1rem"><?= htmlspecialchars($row['full_name']) ?></div>
-                                        <div class="appt-id">#APT<?= str_pad($row['id'], 4, '0', STR_PAD_LEFT) ?></div>
+                                        <div style="margin-top:6px"><span class="badge accepted">Accepted</span></div>
                                     </div>
-                                    <div class="date-block">
-                                        <div style="font-weight:700;color:#0f1724"><?= htmlspecialchars($row['preferred_date']) ?></div>
+                                    <div style="text-align:right">
+                                        <div style="font-weight:700"><?= htmlspecialchars($row['preferred_date']) ?></div>
                                         <div class="small"><?= htmlspecialchars($row['preferred_time']) ?></div>
                                     </div>
                                 </div>
 
-                                <div class="card-body">
-                                    <div class="info-row">
-                                        <div class="label" style="width:120px;color:var(--muted);font-weight:700">Email</div>
-                                        <div><?= htmlspecialchars($row['email']) ?></div>
-                                    </div>
-                                    <div class="info-row">
-                                        <div class="label" style="width:120px;color:var(--muted);font-weight:700">Contact</div>
-                                        <div><?= htmlspecialchars($row['phone'] ?? 'Not Provided') ?></div>
-                                    </div>
-                                    <div class="info-row">
-                                        <div class="label" style="width:120px;color:var(--muted);font-weight:700">Patient Note</div>
-                                        <div><?= htmlspecialchars($row['message'] ?: '-') ?></div>
-                                    </div>
-                                    <div class="info-row">
-                                        <div class="label" style="width:120px;color:var(--muted);font-weight:700">Doctor Note</div>
-                                        <div><?= htmlspecialchars($row['doctor_response_message'] ?: '-') ?></div>
-                                    </div>
+                                <div class="past-info">
+                                    <div><strong>Email:</strong> <?= htmlspecialchars($row['email']) ?></div>
+                                    <div><strong>Contact:</strong> <?= htmlspecialchars($row['phone_number']) ?></div>
+                                    <div><strong>Patient Note:</strong> <?= htmlspecialchars($row['message'] ?: '-') ?></div>
+                                    <div><strong>Doctor’s Response:</strong> <?= htmlspecialchars($row['doctor_response_message'] ?: '-') ?></div>
                                 </div>
 
-                                <div class="card-footer" style="display:flex;justify-content:space-between;align-items:center">
-                                    <div class="tag">Upcoming</div>
-                                    <div class="actions">
-                                        <button class="view-btn" onclick="openReport(<?= (int)$row['id'] ?>)">View</button>
-                                        <button class="cancel-btn" onclick="cancelApt(<?= (int)$row['id'] ?>, this)">Cancel</button>
+                                <div class="past-footer">
+                                    <div class="small">Accepted on <strong><?= htmlspecialchars($row['doctor_response_time'] ?: '-') ?></strong></div>
+                                    <div style="display:flex;gap:8px">
+                                        <button class="view-report" onclick="openReport(<?= (int)$row['id'] ?>)">View</button>
+                                        <button class="btn btn-decline" onclick="cancelApt(<?= (int)$row['id'] ?>, this)">Cancel</button>
                                     </div>
                                 </div>
                             </div>
@@ -754,7 +749,7 @@ $pastRes = $stmtPast->get_result();
 
                                 <div class="past-info">
                                     <div><strong>Email:</strong> <?= htmlspecialchars($row['email']) ?></div>
-                                    <div><strong>Contact:</strong> <?= htmlspecialchars($row['phone'] ?? 'Not Provided') ?></div>
+                                    <div><strong>Contact:</strong> <?= htmlspecialchars($row['phone_number']) ?></div>
                                     <div><strong>Patient Note:</strong> <?= htmlspecialchars($row['message'] ?: '-') ?></div>
                                     <div><strong>Doctor’s Response:</strong> <?= htmlspecialchars($row['doctor_response_message'] ?: '-') ?></div>
                                 </div>
@@ -814,6 +809,12 @@ $pastRes = $stmtPast->get_result();
                     if (btn) btn.disabled = false;
                     if (res.success) {
                         alert(res.message);
+                        // Remove the view button from the card
+                        const card = btn.closest('.card');
+                        if (card) {
+                            const viewBtn = card.querySelector('.btn-ghost');
+                            if (viewBtn) viewBtn.style.display = 'none';
+                        }
                         location.reload();
                     } else alert('Error: ' + (res.message || 'Unknown'));
                 }).catch(() => {
@@ -855,10 +856,10 @@ $pastRes = $stmtPast->get_result();
             document.getElementById('globalSearch').addEventListener('input', function(e) {
                 const term = e.target.value.trim().toLowerCase();
                 if (!term) {
-                    document.querySelectorAll('.grid .card, .schedule-grid .schedule-card, .past-grid .past-card').forEach(n => n.style.display = '');
+                    document.querySelectorAll('.grid .card, .past-grid .past-card').forEach(n => n.style.display = '');
                     return;
                 }
-                const items = document.querySelectorAll('.grid .card, .schedule-grid .schedule-card, .past-grid .past-card');
+                const items = document.querySelectorAll('.grid .card, .past-grid .past-card');
                 items.forEach(item => {
                     const text = item.innerText.toLowerCase();
                     item.style.display = text.includes(term) ? '' : 'none';

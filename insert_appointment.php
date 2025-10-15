@@ -31,7 +31,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         exit;
     }
 
-    if (empty($_SESSION['email_verified'])) {
+    if (empty($_SESSION['otp_verified'])) {
+        echo "❌ Email not verified. Please verify your email with OTP.";
+        exit;
     }
 
     // Insert into DB

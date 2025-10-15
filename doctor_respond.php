@@ -49,25 +49,34 @@ try {
     $stmt2->close();
 
     // ✅ Email details
-    $subject = $decision === 'accepted'
-        ? "Appointment Accepted"
-        : "Appointment Declined";
-
-    $body = ($decision === 'accepted')
-        ? "
+    if ($decision === 'accepted') {
+        $subject = "Appointment Confirmed";
+        $body = "
             <p>Dear {$appointment['full_name']},</p>
-            <p>Your appointment with Dr. {$appointment['doctor']} on 
-            {$appointment['preferred_date']} at {$appointment['preferred_time']} 
-            has been <strong>accepted</strong>.</p>
+            <p>Your appointment with Dr. {$appointment['doctor']} on
+            {$appointment['preferred_date']} at {$appointment['preferred_time']}
+            has been <strong>confirmed</strong>.</p>
             <p>Doctor's note: " . nl2br(htmlspecialchars($note)) . "</p>
-          "
-        : "
+          ";
+    } elseif ($decision === 'declined' && strpos($note, 'Cancelled by doctor') !== false) {
+        $subject = "Appointment Cancelled";
+        $body = "
             <p>Dear {$appointment['full_name']},</p>
-            <p>Your appointment request with Dr. {$appointment['doctor']} on 
-            {$appointment['preferred_date']} at {$appointment['preferred_time']} 
+            <p>Your appointment with Dr. {$appointment['doctor']} on
+            {$appointment['preferred_date']} at {$appointment['preferred_time']}
+            has been <strong>cancelled</strong> by the doctor.</p>
+            <p>Reason: " . nl2br(htmlspecialchars($note)) . "</p>
+          ";
+    } else {
+        $subject = "Appointment Declined";
+        $body = "
+            <p>Dear {$appointment['full_name']},</p>
+            <p>Your appointment request with Dr. {$appointment['doctor']} on
+            {$appointment['preferred_date']} at {$appointment['preferred_time']}
             has been <strong>declined</strong>.</p>
             <p>Reason: " . nl2br(htmlspecialchars($note)) . "</p>
           ";
+    }
 
     // ✅ Insert into pending_emails
     $stmt3 = $conn->prepare("INSERT INTO pending_emails (to_email, subject, body, created_at) VALUES (?, ?, ?, NOW())");
