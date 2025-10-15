@@ -224,7 +224,7 @@ if (isset($_SESSION['can_access_database']) && $_SESSION['can_access_database'] 
         <div class="text-uppercase">Patients</div>
         <a href="#" class="nav-link" data-src="appointment-request.php"><i class="fas fa-calendar-alt"></i> <span>Appointments</span></a>
         <a href="#" class="nav-link" data-src="emergency-request.php"><i class="fas fa-ambulance"></i> <span>Emergencies</span></a>
-        <a href="#" class="nav-link" data-src="patient-records.php"><i class="fas fa-notes-medical"></i> <span>Records</span></a>
+        <a href="#" class="nav-link" data-src="patients-dashboard.php"><i class="fas fa-notes-medical"></i> <span>Records</span></a>
 
         <div class="text-uppercase">Team</div>
         <a href="#" class="nav-link" data-src="#"><i class="fas fa-user-md"></i> <span>Staff</span></a>

@@ -204,11 +204,11 @@ $result = $conn->query($sql);
         }
 
         .status-badge {
-            padding: 6px 12px;
-            border-radius: 8px;
-            font-weight: 600;
-            font-size: 13px;
-            text-transform: capitalize;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
         }
 
         .bg-success {
@@ -287,7 +287,9 @@ $result = $conn->query($sql);
             const newStatus = selectEl.value;
             const badge = document.getElementById('badge-' + id);
             const row = selectEl.closest('tr');
-            const oldStatus = badge.textContent.toLowerCase();
+            const oldStatus = badge.classList.contains('bg-success') ? 'completed' : 'pending';
+
+            alert('Updating status for ID ' + id + ' to ' + newStatus);
 
             if (!confirm(`Are you sure you want to change status to "${newStatus}"?`)) {
                 // revert select value to old status if cancelled
@@ -297,8 +299,7 @@ $result = $conn->query($sql);
 
             // Update badge & row immediately
             if (badge) {
-                badge.textContent = newStatus.charAt(0).toUpperCase() + newStatus.slice(1);
-                badge.className = 'status-badge badge ' + (newStatus === 'completed' ? 'bg-success' : 'bg-warning');
+                badge.className = 'status-badge ' + (newStatus === 'completed' ? 'bg-success' : 'bg-warning');
             }
             if (row) {
                 row.classList.remove('status-completed-row', 'status-pending-row');
@@ -317,15 +318,15 @@ $result = $conn->query($sql);
                 })
                 .then(r => r.text())
                 .then(text => {
+                    alert('Response: ' + text);
                     showToast('Status updated successfully!');
                 })
-                .catch(() => {
-                    alert('Error updating status.');
+                .catch(err => {
+                    alert('Error updating status: ' + err.message);
                     // revert UI changes on error
                     selectEl.value = oldStatus;
                     if (badge) {
-                        badge.textContent = oldStatus.charAt(0).toUpperCase() + oldStatus.slice(1);
-                        badge.className = 'status-badge badge ' + (oldStatus === 'completed' ? 'bg-success' : 'bg-warning');
+                        badge.className = 'status-badge ' + (oldStatus === 'completed' ? 'bg-success' : 'bg-warning');
                     }
                     if (row) {
                         row.classList.remove('status-completed-row', 'status-pending-row');
@@ -459,6 +460,7 @@ $result = $conn->query($sql);
                 echo "<td>{$row['requested_at']}</td>";
                 echo "<td>
                                 <div class='status-container'>
+                                    <span id='badge-{$row['id']}' class='status-badge " . ($status === 'completed' ? 'bg-success' : 'bg-warning') . "'></span>
                                     <select class='status-select' onchange='updateStatus(this, {$row['id']})'>
                                         <option value='pending'" . ($status === 'pending' ? ' selected' : '') . ">Pending</option>
                                         <option value='completed'" . ($status === 'completed' ? ' selected' : '') . ">Completed</option>

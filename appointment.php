@@ -57,8 +57,11 @@
               <div class="form-text text-success d-none" id="otpVerifiedMsg">✅ OTP verified successfully!</div>
             </div>
 
+            <!-- Phone -->
             <div class="mb-3">
-              <label for="appointmentPhone" class="form-label"><i class="fas fa-phone me-1"></i> Phone Number</label>
+              <label for="appointmentPhone" class="form-label">
+                <i class="fas fa-phone me-1"></i> Phone Number
+              </label>
               <input type="tel" class="form-control" id="appointmentPhone" name="phone" placeholder="Enter phone number" required />
             </div>
 
@@ -146,21 +149,10 @@
               <label for="popupMessage" class="form-label"><i class="fas fa-comment-alt me-1"></i> Message</label>
               <textarea class="form-control" id="popupMessage" name="message" rows="3" placeholder="Describe the emergency..." required></textarea>
             </div>
-            <div class="mb-3">
-              <label for="popupOTP" class="form-label"><i class="fas fa-shield-alt me-1"></i> OTP</label>
-              <input type="text" class="form-control" id="popupOTP" maxlength="6" placeholder="Enter OTP" readonly />
-            </div>
-            <div class="row g-2">
-              <div class="col-12 col-md-6">
-                <button type="button" class="btn btn-outline-primary rounded-pill w-100" id="sendOTPBtn">
-                  <i class="fas fa-paper-plane me-1"></i> Send OTP
-                </button>
-              </div>
-              <div class="col-12 col-md-6">
-                <button type="submit" class="btn btn-primary rounded-pill w-100">
-                  <i class="fas fa-check-circle me-1"></i> Submit Request
-                </button>
-              </div>
+            <div class="d-grid">
+              <button type="submit" class="btn btn-primary rounded-pill">
+                <i class="fas fa-check-circle me-1"></i> Submit Request
+              </button>
             </div>
           </form>
         </div>
@@ -293,106 +285,7 @@
     });
   </script>
 
-  <script>
-    let phoneOtpVerified = false;
 
-    // Send OTP to phone
-    document.getElementById("sendPhoneOtpBtn").addEventListener("click", function() {
-      const phone = document.getElementById("appointmentPhone").value.trim();
-      const phoneOtpSentMsg = document.getElementById("phoneOtpSentMsg");
-      const phoneOtpFailedMsg = document.getElementById("phoneOtpFailedMsg");
-      const phoneOtpSection = document.getElementById("phoneOtpSection");
-
-      phoneOtpSentMsg.classList.add("d-none");
-      phoneOtpFailedMsg.classList.add("d-none");
-
-      const phoneRegex = /^[0-9]{10,15}$/;
-      if (!phoneRegex.test(phone)) {
-        alert("Please enter a valid phone number.");
-        return;
-      }
-
-      fetch("send-phone-otp.php", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            phone
-          }),
-        })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.success) {
-            phoneOtpSentMsg.classList.remove("d-none");
-            phoneOtpSection.classList.remove("d-none");
-          } else {
-            phoneOtpFailedMsg.textContent = data.message || "Failed to send OTP.";
-            phoneOtpFailedMsg.classList.remove("d-none");
-          }
-        })
-        .catch((err) => {
-          console.error(err);
-          phoneOtpFailedMsg.classList.remove("d-none");
-        });
-    });
-
-    // Verify phone OTP
-    document.getElementById("verifyPhoneOtpBtn").addEventListener("click", function() {
-      const otp = document.getElementById("enteredPhoneOtp").value.trim();
-      const phoneOtpError = document.getElementById("phoneOtpError");
-      const phoneOtpVerifiedMsg = document.getElementById("phoneOtpVerifiedMsg");
-
-      phoneOtpError.classList.add("d-none");
-      phoneOtpVerifiedMsg.classList.add("d-none");
-
-      if (otp.length !== 6 || isNaN(otp)) {
-        phoneOtpError.textContent = "Please enter a valid 6-digit OTP.";
-        phoneOtpError.classList.remove("d-none");
-        return;
-      }
-
-      fetch("verify-phone-otp.php", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            otp
-          }),
-        })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.valid) {
-            phoneOtpVerified = true;
-
-            document.getElementById("appointmentPhone").readOnly = true;
-            document.getElementById("enteredPhoneOtp").readOnly = true;
-            document.getElementById("sendPhoneOtpBtn").disabled = true;
-            document.getElementById("verifyPhoneOtpBtn").disabled = true;
-
-            phoneOtpVerifiedMsg.classList.remove("d-none");
-          } else {
-            phoneOtpError.textContent = data.message || "Invalid OTP.";
-            phoneOtpError.classList.remove("d-none");
-          }
-        })
-        .catch((err) => {
-          console.error(err);
-          phoneOtpError.textContent = "Error verifying OTP.";
-          phoneOtpError.classList.remove("d-none");
-        });
-    });
-
-    // Prevent form submission if OTP not verified
-    document.getElementById("bookAppointmentForm").addEventListener("submit", function(e) {
-      if (!otpVerified || !phoneOtpVerified) {
-        e.preventDefault();
-        alert("Please verify both email and phone number with OTP before submitting.");
-        return;
-      }
-    });
-  </script>
 
 
   <!-- =======================
@@ -428,9 +321,6 @@
             alert(result);
             if (result.toLowerCase().includes("success")) {
               emergencyForm.reset();
-              const otpField = document.getElementById("popupOTP");
-              otpField.setAttribute("readonly", true);
-              otpField.value = "";
               const modalEl = document.getElementById("emergencyModal");
               const bsModal = bootstrap.Modal.getInstance(modalEl);
               if (bsModal) bsModal.hide();
